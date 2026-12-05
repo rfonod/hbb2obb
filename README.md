@@ -376,7 +376,9 @@ HBB2OBB produced [**Songdo Vision OBB**](https://doi.org/10.5281/zenodo.15050578
 release of the [Songdo Vision v2](https://doi.org/10.5281/zenodo.21728430) aerial vehicle dataset
 (also on [Hugging Face](https://huggingface.co/datasets/rfonod/songdo-vision-obb)): **274,190 oriented boxes over 5,419 frames**
 of 4K drone imagery from Songdo, South Korea, one per horizontal box in the source dataset and
-carrying its class and identifier.
+carrying its class and identifier. Ultralytics downloads and trains on it with one command
+([docs](https://docs.ultralytics.com/datasets/obb/songdo-vision-obb/)):
+`yolo obb train data=songdo-vision-obb.yaml model=yolo26n-obb.pt`.
 
 The hyperparameters were selected by `hbb2obb-optimize` against 50 manually annotated frames that
 share no image with the converted set: 11 SAM model sets over 495 grid points, 30.2 h on one 24 GB
