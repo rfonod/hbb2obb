@@ -61,6 +61,11 @@
       "resource_type": "publication-preprint"
     },
     {
+      "identifier": "10.5281/zenodo.15050577",
+      "relation": "compiles",
+      "resource_type": "dataset"
+    },
+    {
       "identifier": "10.5281/zenodo.15050578",
       "relation": "compiles",
       "resource_type": "dataset"
