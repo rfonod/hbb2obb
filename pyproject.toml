@@ -61,11 +61,13 @@ classifiers = [
 
 dependencies = [
     "ultralytics>=8.3.237",
+    "numpy>=1.23.0",
+    "opencv-python>=4.7.0",
     "shapely>=2.0.7",
     "tqdm>=4.64.0",
-    "pandas>=1.3.0",
     "matplotlib>=3.3.0",
     "pyyaml>=5.3.1",
+    "psutil>=5.8.0",
 ]
 
 [project.optional-dependencies]
