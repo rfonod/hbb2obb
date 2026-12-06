@@ -435,7 +435,7 @@ If you use **HBB2OBB** in your research, please cite:
       author = {Fonod, Robert},
       title = {HBB2OBB: Horizontal to Oriented Bounding Box Conversion and Evaluation Tool},
       year = {2026},
-      month = nov,
+      month = dec,
       version = {1.x.x},
       license = {MIT},
       doi = {10.5281/zenodo.15151143},
