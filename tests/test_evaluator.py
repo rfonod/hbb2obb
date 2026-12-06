@@ -424,7 +424,7 @@ class TestTheAxisAlignedGroundTruthProblem:
 
 def test_the_per_class_table_lines_up_as_it_always_has():
     """
-    The table printed through pandas until 1.12.2, and the documentation quotes it. Text columns
+    The table printed through pandas until 1.13.0, and the documentation quotes it. Text columns
     are as wide as their widest cell; a column of numbers keeps one more space before its heading.
     """
     table = format_table(
