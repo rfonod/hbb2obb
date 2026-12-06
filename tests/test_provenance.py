@@ -550,3 +550,57 @@ def test_a_bare_confidence_dir_is_recorded_as_given(tmp_path):
     text = out.read_text()
     assert "--save_confidence --confidence_dir scores" in text
     assert "Confidence written       : 10th column and side-car scores" in text
+
+
+def test_conversion_provenance_records_where_the_polygons_went(tmp_path):
+    """
+    --save_polygon writes labels_polygon/, so a reproducing command without it regenerates
+    every file but those. The directory and the simplification are recorded only when given.
+    """
+    out = tmp_path / "PROVENANCE.txt"
+    common = dict(
+        img_source=tmp_path / "images",
+        hbb_dir=None,
+        obb_dir=None,
+        sam_models=["sam_b"],
+        imgsz=1280,
+        scale_factors=[0.05],
+        opening_kernel_percentage=0.15,
+        fragment_ratio=0.1,
+        models_dir=tmp_path / "models",
+    )
+
+    provenance.write_conversion_provenance(out=out, **common)
+    assert "--save_polygon" not in recorded_command(out)
+    assert "Polygons written         : not written" in out.read_text()
+
+    provenance.write_conversion_provenance(out=out, save_polygon=True, **common)
+    assert recorded_command(out).endswith("--save_polygon"), "the default directory takes no flag"
+    assert "Polygons written         : default location" in out.read_text()
+
+    provenance.write_conversion_provenance(
+        out=out, save_polygon=True, polygon_dir=tmp_path / "polys", polygon_epsilon=0.01, **common
+    )
+    text = out.read_text()
+    assert f"--save_polygon --polygon_dir {tmp_path / 'polys'} --polygon_epsilon 0.01" in recorded_command(out)
+    assert f"Polygons written         : {tmp_path / 'polys'}, epsilon 0.01" in text
+
+
+def test_polygon_flags_without_save_polygon_are_not_recorded(tmp_path):
+    """--polygon_dir alone writes nothing, so it is not part of what reproduces the files."""
+    out = tmp_path / "PROVENANCE.txt"
+    provenance.write_conversion_provenance(
+        out=out,
+        img_source=tmp_path / "images",
+        hbb_dir=None,
+        obb_dir=None,
+        sam_models=["sam_b"],
+        imgsz=1280,
+        scale_factors=[0.05],
+        opening_kernel_percentage=0.15,
+        fragment_ratio=0.1,
+        models_dir=tmp_path / "models",
+        polygon_dir=tmp_path / "polys",
+        polygon_epsilon=0.01,
+    )
+    assert "--polygon" not in recorded_command(out)

@@ -290,3 +290,14 @@ def test_a_cuda_run_is_left_alone(tmp_path, monkeypatch, metal):
     images = make_frames(tmp_path, [FOUR_BOXES] * 3)
     assert run(monkeypatch, images) == 0
     assert metal == []
+
+
+def test_the_reproducing_command_writes_the_polygons_too(tmp_path, monkeypatch, sam, metal):
+    """A run that saved polygons has to record the flags that did it, or replaying it skips them."""
+    images = make_frames(tmp_path, [FOUR_BOXES])
+    polygons = tmp_path / "polys"
+    run(monkeypatch, images, "--save_provenance", "--save_polygon", "--polygon_dir", polygons)
+    assert any(polygons.iterdir()), "the run wrote polygons"
+    text = (tmp_path / "PROVENANCE_obb.txt").read_text()
+    assert f"--save_polygon --polygon_dir {polygons}" in text
+    assert f"Polygons written         : {polygons}" in text
