@@ -1,6 +1,6 @@
 # Installation
 
-HBB2OBB needs Python 3.9 to 3.13 and installs from [PyPI](https://pypi.org/project/hbb2obb/). Install it into a virtual environment:
+HBB2OBB needs Python 3.10 to 3.14 and installs from [PyPI](https://pypi.org/project/hbb2obb/). Install it into a virtual environment:
 
 === "venv"
 

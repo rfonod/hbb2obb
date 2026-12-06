@@ -41,18 +41,18 @@ maintainers = [
 readme = "README.md"
 # Table form (not the SPDX string) so PyPI populates info.license; setuptools drops it 2027-Feb-18
 license = { text = "MIT" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 keywords = ["bounding-box", "oriented-bounding-box", "rotated-bounding-box", "horizontal-bounding-box", "axis-aligned-bounding-box", "object detection", "segmentation", "evaluation", "computer-vision", "aerial-imagery", "drone-footage", "remote-sensing", "annotation-tools", "label-conversion", "YOLO-format", "COCO-format", "evaluation-metrics", "iou-evaluation", "hyperparameter-optimization"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",    
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering",
@@ -61,11 +61,13 @@ classifiers = [
 
 dependencies = [
     "ultralytics>=8.3.237",
+    "numpy>=1.23.0",
+    "opencv-python>=4.7.0",
     "shapely>=2.0.7",
     "tqdm>=4.64.0",
-    "pandas>=1.3.0",
     "matplotlib>=3.3.0",
     "pyyaml>=5.3.1",
+    "psutil>=5.8.0",
 ]
 
 [project.optional-dependencies]
@@ -109,6 +111,8 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ['E', 'F', 'W', 'A', "B", 'PLC', 'PLE', 'PLW', 'I']
+# zip(strict=) arrived with Python 3.10; the code predates it and several zips pair unequal lengths on purpose
+ignore = ["B905"]
 
 [tool.ruff.format]
 docstring-code-format = true

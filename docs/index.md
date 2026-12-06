@@ -52,7 +52,7 @@ Around the conversion it covers the rest of the job: detecting HBBs when you hav
 
 ## Install
 
-HBB2OBB needs Python 3.9 to 3.13:
+HBB2OBB needs Python 3.10 to 3.14:
 
 ```bash
 pip install hbb2obb

@@ -267,6 +267,14 @@ def confidence_placement(save_confidence: bool, confidence_dir: Optional[str]) -
     return " and ".join(places) if places else "not written"
 
 
+def polygon_placement(save_polygon: bool, polygon_dir: Optional[Path], polygon_epsilon: float) -> str:
+    """Where a run put its segmentation polygons, and how far it simplified them."""
+    if not save_polygon:
+        return "not written"
+    place = str(polygon_dir) if polygon_dir else "default location"
+    return place + (f", epsilon {polygon_epsilon}" if polygon_epsilon else "")
+
+
 def coordinate_convention(normalize: bool, precision: Optional[int]) -> str:
     """
     The one line that says which convention a set of labels is in, and how finely.
@@ -298,6 +306,9 @@ def write_conversion_provenance(
     precision: Optional[int] = None,
     save_confidence: bool = False,
     confidence_dir: Optional[str] = None,
+    save_polygon: bool = False,
+    polygon_dir: Optional[Path] = None,
+    polygon_epsilon: float = 0.0,
     total_boxes: Optional[int] = None,
     fallback_boxes: Optional[int] = None,
 ) -> int:
@@ -327,6 +338,12 @@ def write_conversion_provenance(
         command += ["--save_confidence"]
     if confidence_dir is not None:
         command += ["--confidence_dir"] + ([str(confidence_dir)] if confidence_dir else [])
+    if save_polygon:
+        command += ["--save_polygon"]
+        if polygon_dir:
+            command += ["--polygon_dir", str(polygon_dir)]
+        if polygon_epsilon:
+            command += ["--polygon_epsilon", str(polygon_epsilon)]
     if normalize:
         command += ["--normalize"]
         if precision is not None:
@@ -352,6 +369,7 @@ def write_conversion_provenance(
         f"Fragment ratio           : {fragment_ratio}",
         f"Confidence source        : {confidence_source}",
         f"Confidence written       : {confidence_placement(save_confidence, confidence_dir)}",
+        f"Polygons written         : {polygon_placement(save_polygon, polygon_dir, polygon_epsilon)}",
         f"Coordinates              : {coordinate_convention(normalize, precision)}",
         f"Inference device         : {device if device else 'ultralytics default'}",
     ]

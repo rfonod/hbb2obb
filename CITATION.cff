@@ -15,8 +15,8 @@ identifiers:
 repository-code: 'https://github.com/rfonod/hbb2obb'
 url: 'https://github.com/rfonod/hbb2obb'
 license: MIT
-version: 1.12.1
-date-released: '2026-11-08'
+version: 1.13.0
+date-released: '2026-12-06'
 preferred-citation:
   type: article
   title: "Consensus Capture in Reference-Based UAV Video Stabilization: A Benchmark on Dynamic Urban Scenes"

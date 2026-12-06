@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 # Author: Robert Fonod (robert.fonod@ieee.org)
 
+import numbers
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import tqdm
 from shapely.geometry import Polygon
 
@@ -400,8 +400,30 @@ def print_results(results: dict, map_path: Path = None) -> None:
             "Angle p90 (°)",
             "Angle p50 (°)",
         ]
-        df = pd.DataFrame(table_data, columns=headers)
-        print(df.to_string(index=False))
+        print(format_table(headers, table_data))
+
+
+def format_table(headers, rows):
+    """
+    Lay a table out in right-aligned columns, one space apart, each as wide as its widest cell.
+
+    A column of numbers keeps one more space before its heading, which is how the table printed
+    when it went through pandas, so output quoted in the documentation still matches.
+
+    Args:
+        headers (list): Column headings.
+        rows (list): One list of cells per row; each cell is printed with ``str``.
+
+    Returns:
+        str: The table, one line per row under a heading line, without a trailing newline.
+    """
+    widths = []
+    for i, heading in enumerate(headers):
+        column = [row[i] for row in rows]
+        numeric = bool(column) and all(isinstance(c, numbers.Number) for c in column)
+        widths.append(max([len(str(heading)) + numeric] + [len(str(c)) for c in column]))
+    lines = [headers] + list(rows)
+    return "\n".join(" ".join(str(c).rjust(w) for c, w in zip(line, widths)) for line in lines)
 
 
 def parse_obb_file(file_path):

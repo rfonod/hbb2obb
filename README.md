@@ -1,6 +1,6 @@
 ![hbb2obb: horizontal to oriented bounding boxes with SAM-family segmentation models](https://raw.githubusercontent.com/rfonod/hbb2obb/main/assets/hbb2obb_banner.png)
 
-[![GitHub Release](https://img.shields.io/github/v/release/rfonod/hbb2obb?include_prereleases)](https://github.com/rfonod/hbb2obb/releases) [![PyPI Version](https://img.shields.io/pypi/v/hbb2obb)](https://pypi.org/project/hbb2obb/) [![PyPi - Total Downloads](https://img.shields.io/pepy/dt/hbb2obb?label=total%20downloads)](https://pepy.tech/project/hbb2obb) [![CI](https://img.shields.io/github/actions/workflow/status/rfonod/hbb2obb/ci.yml?branch=main&label=CI)](https://github.com/rfonod/hbb2obb/actions/workflows/ci.yml) [![Python](https://img.shields.io/badge/python-3.9--3.13-blue)](https://www.python.org/) [![License](https://img.shields.io/github/license/rfonod/hbb2obb)](https://github.com/rfonod/hbb2obb/blob/main/LICENSE) [![GitHub Issues](https://img.shields.io/github/issues/rfonod/hbb2obb)](https://github.com/rfonod/hbb2obb/issues) [![DOI](https://zenodo.org/badge/960660341.svg)](https://doi.org/10.5281/zenodo.15151143) [![arXiv](https://img.shields.io/badge/arXiv-2611.17190-b31b1b.svg)](https://arxiv.org/abs/2611.17190) [![Docs](https://img.shields.io/badge/docs-rfonod.github.io%2Fhbb2obb-blue)](https://rfonod.github.io/hbb2obb/) [![Development Status](https://img.shields.io/badge/development-active-brightgreen)](https://github.com/rfonod/hbb2obb)
+[![GitHub Release](https://img.shields.io/github/v/release/rfonod/hbb2obb?include_prereleases)](https://github.com/rfonod/hbb2obb/releases) [![PyPI Version](https://img.shields.io/pypi/v/hbb2obb)](https://pypi.org/project/hbb2obb/) [![PyPi - Total Downloads](https://img.shields.io/pepy/dt/hbb2obb?label=total%20downloads)](https://pepy.tech/project/hbb2obb) [![CI](https://img.shields.io/github/actions/workflow/status/rfonod/hbb2obb/ci.yml?branch=main&label=CI)](https://github.com/rfonod/hbb2obb/actions/workflows/ci.yml) [![Python](https://img.shields.io/badge/python-3.10--3.14-blue)](https://www.python.org/) [![License](https://img.shields.io/github/license/rfonod/hbb2obb)](https://github.com/rfonod/hbb2obb/blob/main/LICENSE) [![GitHub Issues](https://img.shields.io/github/issues/rfonod/hbb2obb)](https://github.com/rfonod/hbb2obb/issues) [![DOI](https://zenodo.org/badge/960660341.svg)](https://doi.org/10.5281/zenodo.15151143) [![arXiv](https://img.shields.io/badge/arXiv-2611.17190-b31b1b.svg)](https://arxiv.org/abs/2611.17190) [![SV-OBB Dataset](https://img.shields.io/badge/Zenodo-SV--OBB%20Dataset-blue)](https://doi.org/10.5281/zenodo.15050577) [![Hugging Face](https://img.shields.io/badge/🤗%20Dataset-rfonod%2Fsongdo--vision--obb-yellow)](https://huggingface.co/datasets/rfonod/songdo-vision-obb) [![Docs](https://img.shields.io/badge/docs-rfonod.github.io%2Fhbb2obb-blue)](https://rfonod.github.io/hbb2obb/)
 
 **HBB2OBB** converts horizontal (axis-aligned) bounding boxes (HBBs) into oriented (rotated) bounding boxes (OBBs) by using your existing HBB annotations as prompts for segmentation models from the [SAM (Segment Anything Model) family](https://docs.ultralytics.com/models/sam/). It targets object detection tasks where objects appear at arbitrary orientations, such as aerial imagery, satellite data, or traffic monitoring, producing OBBs that tightly encapsulate non-upright objects. Beyond conversion, it ships evaluation, hyperparameter optimization, and annotation format-conversion tools, with both a command-line interface and a Python API.
 
@@ -63,7 +63,7 @@ HBB2OBB integrates with and complements several specialized tools:
 
 ## Install
 
-Create and activate a **Python virtual environment** (Python 3.9–3.13), then install from [PyPI](https://pypi.org/project/hbb2obb/):
+Create and activate a **Python virtual environment** (Python 3.10–3.14), then install from [PyPI](https://pypi.org/project/hbb2obb/):
 
 ```bash
 python3.11 -m venv .venv
@@ -152,6 +152,23 @@ Converted OBB annotations are written to `data/labels_obb/`. Every command takes
 
 The [documentation site](https://rfonod.github.io/hbb2obb/) has a guide per command, pages on [how the conversion works](https://rfonod.github.io/hbb2obb/guides/how-it-works/), the [metrics](https://rfonod.github.io/hbb2obb/guides/metrics/) and [troubleshooting](https://rfonod.github.io/hbb2obb/guides/troubleshooting/), an [end-to-end workflow](https://rfonod.github.io/hbb2obb/guides/workflow/) from someone else's annotation format to a release, and a [CLI reference](https://rfonod.github.io/hbb2obb/reference/cli/) and [API reference](https://rfonod.github.io/hbb2obb/reference/api/) generated from the code.
 
+### Detecting HBBs
+
+No HBBs yet? `hbb2obb-detect` runs an Ultralytics detector over your images and writes exactly the YOLO TXT the conversion reads, with the detector confidence in the 6th column:
+
+```bash
+# geo-trax is the default detector, tuned for vehicles in high-altitude drone imagery (weights downloaded on first use)
+hbb2obb-detect /path/to/images
+
+# Any other Hugging Face model: all three parts, '<user>/<repo>/<file>.pt' (no "huggingface.co/" prefix)
+hbb2obb-detect /path/to/images --model rfonod/geo-trax/geotrax_hbb_yolov8s_1920_v1.pt
+
+# Then convert, carrying the detector confidence into the OBBs alongside the conversion score
+hbb2obb /path/to/images --save_confidence --confidence_source combined
+```
+
+The [detection guide](https://rfonod.github.io/hbb2obb/guides/detect/) covers every form `--model` takes, renumbering classes with `--class_map`, passing predictor arguments through, and scoring hand-drawn boxes with `--merge_with`.
+
 ### Converting HBB to OBB
 
 ```bash
@@ -183,6 +200,29 @@ img_path = Path("/path/to/images/img1.jpg")
 obb_annotations = hbb2obb(img_path=img_path, sam_models=["sam_b", "sam_l"], scale_factors=0.05)
 save_obb_annotations(obb_annotations, "/path/to/labels_obb", img_path)
 ```
+
+### Inspecting Annotations
+
+`hbb2obb-view` opens your annotations over the images they belong to, in a window that pans and zooms:
+
+```bash
+# Defaults: images in <dir>, boxes from ../labels_obb and ../labels_hbb
+hbb2obb-view data/images
+
+# Color the OBBs by confidence and print the score, to find the boxes worth checking
+hbb2obb-view data/images --show_confidence
+
+# Overlay ground truth in blue over the converted boxes in green
+hbb2obb-view data/images --compare data/labels_obb_gt
+
+# Pin the format to read, or write annotated images instead of opening a window
+hbb2obb-view data/images --obb_format dota
+hbb2obb-view data/images -o /path/to/annotated
+```
+
+![The hbb2obb annotation viewer](https://raw.githubusercontent.com/rfonod/hbb2obb/main/assets/hbb2obb_viewer.jpg)
+
+The [viewer guide](https://rfonod.github.io/hbb2obb/guides/view/) has the color legend and the keyboard shortcuts.
 
 ### Evaluating OBB Predictions
 
@@ -218,47 +258,7 @@ hbb2obb-analyze /path/to/ground_truth /path/to/predictions -hd /path/to/labels_h
 
 See the [analysis guide](https://rfonod.github.io/hbb2obb/guides/analyze/) for every table, with an example from Songdo Vision OBB.
 
-### Detecting HBBs
-
-No HBBs yet? `hbb2obb-detect` runs an Ultralytics detector over your images and writes exactly the YOLO TXT the conversion reads, with the detector confidence in the 6th column:
-
-```bash
-# geo-trax is the default detector, tuned for vehicles in high-altitude drone imagery (weights downloaded on first use)
-hbb2obb-detect /path/to/images
-
-# Any other Hugging Face model: all three parts, '<user>/<repo>/<file>.pt' (no "huggingface.co/" prefix)
-hbb2obb-detect /path/to/images --model rfonod/geo-trax/geotrax_hbb_yolov8s_1920_v1.pt
-
-# Then convert, carrying the detector confidence into the OBBs alongside the conversion score
-hbb2obb /path/to/images --save_confidence --confidence_source combined
-```
-
-The [detection guide](https://rfonod.github.io/hbb2obb/guides/detect/) covers every form `--model` takes, renumbering classes with `--class_map`, passing predictor arguments through, and scoring hand-drawn boxes with `--merge_with`.
-
-## Inspecting Annotations
-
-`hbb2obb-view` opens your annotations over the images they belong to, in a window that pans and zooms:
-
-```bash
-# Defaults: images in <dir>, boxes from ../labels_obb and ../labels_hbb
-hbb2obb-view data/images
-
-# Color the OBBs by confidence and print the score, to find the boxes worth checking
-hbb2obb-view data/images --show_confidence
-
-# Overlay ground truth in blue over the converted boxes in green
-hbb2obb-view data/images --compare data/labels_obb_gt
-
-# Pin the format to read, or write annotated images instead of opening a window
-hbb2obb-view data/images --obb_format dota
-hbb2obb-view data/images -o /path/to/annotated
-```
-
-![The hbb2obb annotation viewer](https://raw.githubusercontent.com/rfonod/hbb2obb/main/assets/hbb2obb_viewer.jpg)
-
-The [viewer guide](https://rfonod.github.io/hbb2obb/guides/view/) has the color legend and the keyboard shortcuts.
-
-## Converting Between Formats
+### Converting Between Formats
 
 `hbb2obb-convert` moves annotations between the five formats below, in either direction, for horizontal and oriented boxes alike:
 
@@ -283,7 +283,7 @@ hbb2obb-convert /path/to/dataset --verify -mp label_map.yaml
 
 The [format guide](https://rfonod.github.io/hbb2obb/guides/formats/) covers rounding, the `difficult` flag, image dimensions and COCO identifiers.
 
-## Tuning Hyperparameters
+### Tuning Hyperparameters
 
 `hbb2obb-optimize` grid-searches inference resolution x scale factor x opening kernel for a set of SAM models, ranking each point by average IoU against ground-truth OBBs:
 
@@ -293,7 +293,7 @@ hbb2obb-optimize /path/to/images /path/to/ground_truth -sm sam_b sam_l sam2_b sa
 
 A run writes its grid, a summary and a plot into `<output_folder>/<name>`. The [tuning guide](https://rfonod.github.io/hbb2obb/guides/optimize/) covers the grid axes and their cost, the outputs, and plotting a metric other than the one being optimized.
 
-### Comparing Several Sweeps
+#### Comparing Several Sweeps
 
 A YAML lists the runs, and one command produces all of them:
 
@@ -316,6 +316,18 @@ hbb2obb /path/to/images --sam_models sam_l sam_b sam2_b sam2.1_b --save_confiden
 
 The file lands one level above the label directory: `--obb_dir train/labels` leaves `train/PROVENANCE_obb.txt`. `hbb2obb-detect` writes `PROVENANCE_hbb.txt` there instead, and `hbb2obb-optimize` writes `PROVENANCE.txt` inside its output folder. See the [provenance guide](https://rfonod.github.io/hbb2obb/guides/provenance/) for everything recorded.
 
+## How It Works
+
+HBB2OBB fits each OBB by prompting SAM with your HBBs, combining the masks of an ensemble by majority vote, clipping the mask to the scaled HBB, refining it with a signed morphological kernel, and wrapping its largest contour (plus any piece of the same object an occluder split off) in a minimum-area rotated box. If no valid mask is found inside an HBB, the original HBB is kept, and the run reports how many boxes this happened to. OBBs inherit the class of their source HBB. [How the conversion works](https://rfonod.github.io/hbb2obb/guides/how-it-works/) describes each step.
+
+## Confidence Scores
+
+Each OBB carries a heuristic quality score in `[0, 1]` that helps triage a converted dataset: high scores are trustworthy SAM fits, low scores warrant a look, and `0.0` marks a fallback where the original HBB was kept. The detail crop below shows the score that `--show_confidence` prints next to each converted box.
+
+![Confidence-scored OBBs](https://raw.githubusercontent.com/rfonod/hbb2obb/main/assets/hbb2obb_confidence_scores.jpg)
+
+The score is the product of the **rectangularity** of the fitted contour and the **ensemble consensus** of the SAM models. `--save_confidence` writes it as a 10th column, `--confidence_dir` to a side-car directory that keeps the label files standard, and `--confidence_source` swaps it for, or multiplies it by, the detector confidence from the HBB input. See the [confidence guide](https://rfonod.github.io/hbb2obb/guides/confidence/).
+
 ## Data Format
 
 **HBB annotations (input)**: YOLO TXT, one file per image; coordinates relative (0–1) or absolute px, with an optional 6th column holding the detector confidence:
@@ -331,18 +343,6 @@ class_id x1 y1 x2 y2 x3 y3 x4 y4 [confidence]
 ```
 
 With `--save_polygon`, the segmentation contour behind each OBB goes to a parallel, row-aligned directory. The [annotation format guide](https://rfonod.github.io/hbb2obb/guides/data-format/) has the polygon layout, the precision of normalized output and the label map.
-
-## How It Works
-
-HBB2OBB fits each OBB by prompting SAM with your HBBs, combining the masks of an ensemble by majority vote, clipping the mask to the scaled HBB, refining it with a signed morphological kernel, and wrapping its largest contour (plus any piece of the same object an occluder split off) in a minimum-area rotated box. If no valid mask is found inside an HBB, the original HBB is kept, and the run reports how many boxes this happened to. OBBs inherit the class of their source HBB. [How the conversion works](https://rfonod.github.io/hbb2obb/guides/how-it-works/) describes each step.
-
-## Confidence Scores
-
-Each OBB carries a heuristic quality score in `[0, 1]` that helps triage a converted dataset: high scores are trustworthy SAM fits, low scores warrant a look, and `0.0` marks a fallback where the original HBB was kept. The detail crop below shows the score that `--show_confidence` prints next to each converted box.
-
-![Confidence-scored OBBs](https://raw.githubusercontent.com/rfonod/hbb2obb/main/assets/hbb2obb_confidence_scores.jpg)
-
-The score is the product of the **rectangularity** of the fitted contour and the **ensemble consensus** of the SAM models. `--save_confidence` writes it as a 10th column, `--confidence_dir` to a side-car directory that keeps the label files standard, and `--confidence_source` swaps it for, or multiplies it by, the detector confidence from the HBB input. See the [confidence guide](https://rfonod.github.io/hbb2obb/guides/confidence/).
 
 ## Best Practices
 
@@ -372,7 +372,8 @@ The score is the product of the **rectangularity** of the fitted contour and the
 
 <!-- --8<-- [start:songdo] -->
 
-HBB2OBB produced [**Songdo Vision OBB**](https://doi.org/10.5281/zenodo.15050578), the oriented-box
+HBB2OBB produced [**Songdo Vision OBB**](https://doi.org/10.5281/zenodo.15050577)
+([v1](https://doi.org/10.5281/zenodo.15050578)), the oriented-box
 release of the [Songdo Vision v2](https://doi.org/10.5281/zenodo.21728430) aerial vehicle dataset
 (also on [Hugging Face](https://huggingface.co/datasets/rfonod/songdo-vision-obb)): **274,190 oriented boxes over 5,419 frames**
 of 4K drone imagery from Songdo, South Korea, one per horizontal box in the source dataset and
@@ -434,7 +435,7 @@ If you use **HBB2OBB** in your research, please cite:
       author = {Fonod, Robert},
       title = {HBB2OBB: Horizontal to Oriented Bounding Box Conversion and Evaluation Tool},
       year = {2026},
-      month = nov,
+      month = dec,
       version = {1.x.x},
       license = {MIT},
       doi = {10.5281/zenodo.15151143},

@@ -9,6 +9,7 @@ from hbb2obb.evaluator import (
     calculate_obb_iou,
     evaluate_obb,
     format_bbox,
+    format_table,
     iou_fractions,
     is_edge_box,
     looks_normalized,
@@ -419,3 +420,19 @@ class TestTheAxisAlignedGroundTruthProblem:
         assert results["total_matches"] == 10
         assert results["median_angle_error"] == pytest.approx(0.0)
         assert results["p90_angle_error"] > 5.0
+
+
+def test_the_per_class_table_lines_up_as_it_always_has():
+    """
+    The table printed through pandas until 1.13.0, and the documentation quotes it. Text columns
+    are as wide as their widest cell; a column of numbers keeps one more space before its heading.
+    """
+    table = format_table(
+        ["Class", "GT", "Pred", "IoU (mean ± std)"],
+        [["Car", 185, np.int64(186), "0.8982 ± 0.0606"], ["Motorcycle", 2, 1, "0.6746 ± 0.0000"]],
+    )
+    assert table == (
+        "     Class  GT  Pred IoU (mean ± std)\n"
+        "       Car 185   186  0.8982 ± 0.0606\n"
+        "Motorcycle   2     1  0.6746 ± 0.0000"
+    )
