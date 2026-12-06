@@ -581,9 +581,16 @@ def test_conversion_provenance_records_where_the_polygons_went(tmp_path):
     provenance.write_conversion_provenance(
         out=out, save_polygon=True, polygon_dir=tmp_path / "polys", polygon_epsilon=0.01, **common
     )
-    text = out.read_text()
-    assert f"--save_polygon --polygon_dir {tmp_path / 'polys'} --polygon_epsilon 0.01" in recorded_command(out)
-    assert f"Polygons written         : {tmp_path / 'polys'}, epsilon 0.01" in text
+    command = shlex.split(recorded_command(out))
+    start = command.index("--save_polygon")
+    assert command[start : start + 5] == [
+        "--save_polygon",
+        "--polygon_dir",
+        str(tmp_path / "polys"),
+        "--polygon_epsilon",
+        "0.01",
+    ]
+    assert f"Polygons written         : {tmp_path / 'polys'}, epsilon 0.01" in out.read_text()
 
 
 def test_polygon_flags_without_save_polygon_are_not_recorded(tmp_path):

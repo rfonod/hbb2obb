@@ -12,6 +12,8 @@ wherever it sits in a directory unless the per-frame release is missing, which i
 these tests exist to pin.
 """
 
+import shlex
+
 import cv2
 import numpy as np
 import pytest
@@ -299,5 +301,8 @@ def test_the_reproducing_command_writes_the_polygons_too(tmp_path, monkeypatch, 
     run(monkeypatch, images, "--save_provenance", "--save_polygon", "--polygon_dir", polygons)
     assert any(polygons.iterdir()), "the run wrote polygons"
     text = (tmp_path / "PROVENANCE_obb.txt").read_text()
-    assert f"--save_polygon --polygon_dir {polygons}" in text
+    lines = text.splitlines()
+    command = shlex.split(lines[lines.index("Command that reproduces these annotations") + 2])
+    start = command.index("--save_polygon")
+    assert command[start : start + 3] == ["--save_polygon", "--polygon_dir", str(polygons)]
     assert f"Polygons written         : {polygons}" in text
