@@ -264,7 +264,9 @@ def draw_polygons(
     """Draw the segmentation contours the OBBs were fitted to."""
     for polygon in polygons:
         pts = (polygon - offset) * scale
-        cv2.polylines(img, [np.round(pts).astype(np.int32)], True, POLY_COLOR, 1, cv2.LINE_AA)
+        # A contour written with --float_corners sits on half pixels, which np.round sends to the
+        # even neighbor, a different side at every other point. The nudge sends them all one way.
+        cv2.polylines(img, [np.round(pts - 0.01).astype(np.int32)], True, POLY_COLOR, 1, cv2.LINE_AA)
 
 
 def contact_sheet(

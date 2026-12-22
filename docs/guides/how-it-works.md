@@ -50,6 +50,8 @@ An even-sized ensemble is therefore unanimous at two models and stricter than th
 
 The voted mask is cut to the inside of the scaled box. Nothing outside the prompt can enter the OBB.
 
+The pixels the box edges fall in are dropped as well. Where the scaled box reaches the image edge, that is the outermost row or column of the image, and `--float_corners` keeps it. See [Objects at the image edge](data-format.md#objects-at-the-image-edge).
+
 ## 6. Open or close
 
 `--opening_kernel_percentage` / `-okp` (default `0.15`) applies one morphological operation with a square kernel. Its side is the magnitude of the value times the shorter side of the upright rectangle around the mask's largest region, made odd and at least 3 px. The sign picks the operation:
@@ -68,7 +70,9 @@ The outer contours of the mask are found, and one is **valid** when its area is 
 
 ## 8. Fit the rotated box
 
-`cv2.minAreaRect` fits the minimum-area rotated rectangle to the contour, and its four corners are the OBB, in whole pixels or, with `--float_corners` / `-fc`, to a hundredth of a pixel.
+`cv2.minAreaRect` fits the minimum-area rotated rectangle to the contour, and its four corners are the OBB, in whole pixels or, with `--float_corners` / `-fc`, to a hundredth of a pixel. The two count from [different origins](data-format.md#pixel-coordinates).
+
+The rectangle runs through the centers of the outermost mask pixels, not their outer edges. An upright box is therefore 1 px shorter and 1 px narrower than its mask; at most other angles the difference is below 0.2 px.
 
 ## Fallback
 

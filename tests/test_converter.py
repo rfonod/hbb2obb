@@ -24,7 +24,7 @@ from hbb2obb.converter import (
     scale_bounding_boxes,
     unpack_results,
 )
-from hbb2obb.evaluator import parse_obb_file
+from hbb2obb.evaluator import is_edge_box, parse_obb_file
 
 
 class MockAnnotations:
@@ -1247,6 +1247,14 @@ class TestMasksToObbs(unittest.TestCase):
         self.assertEqual(result.contours, [None])
         self.assertEqual(result.fallbacks.tolist(), [True])
 
+    def test_with_float_corners_the_fallback_box_spans_its_pixels_from_the_image_edge(self):
+        mask = np.zeros((300, 400), dtype=bool)
+        mask[0:2, 0:40] = True
+        mask[298:300, 360:400] = True
+        result = masks_to_obbs([mask], opening_kernel_percentage=0.0, float_corners=True)
+        self.assertEqual(result.fallbacks.tolist(), [True])
+        self.assertEqual(result.obbs.tolist(), [[0, 0, 0, 400, 0, 400, 300, 0, 300]])
+
     def test_the_fallback_box_is_of_the_mask_as_given(self):
         """An opening that removes the whole mask still leaves the box it had."""
         mask = np.zeros((300, 400), dtype=bool)
@@ -1328,6 +1336,149 @@ class TestMasksToObbs(unittest.TestCase):
         self.assertEqual(polygon_lines[1], obb_lines[1], "a fallback polygon is its OBB line")
 
 
+def rasterized_rectangle(center, size, angle, shape=(160, 160)):
+    """
+    A rotated rectangle's corners, measured from the image edge, and its mask: every pixel whose
+    center, half a pixel in from its own edges, lies inside.
+    """
+    along = np.array([np.cos(np.deg2rad(angle)), np.sin(np.deg2rad(angle))])
+    across = np.array([-along[1], along[0]])
+    u, v = along * size[0] / 2, across * size[1] / 2
+    corners = np.array(center) + np.array([-u - v, u - v, u + v, -u + v])
+
+    ys, xs = np.mgrid[: shape[0], : shape[1]] + 0.5
+    offsets = np.stack([xs - center[0], ys - center[1]], axis=-1)
+    mask = (np.abs(offsets @ along) <= size[0] / 2) & (np.abs(offsets @ across) <= size[1] / 2)
+    return corners, mask
+
+
+class TestCornersLieOnTheImage(unittest.TestCase):
+    """With `float_corners` a fitted box is where its object is, in the coordinates its HBB came in."""
+
+    SIZES = ((90, 36), (37, 15), (12, 10))
+    ANGLES = np.arange(0, 91, 7.5)
+    CENTERS = ((80.0, 80.0), (80.3, 80.7), (80.5, 80.25))
+
+    def fit(self, corners, mask):
+        """The same rectangle through both entry points: its mask alone, and behind its own HBB."""
+        hbb = np.array([[0, *corners.min(axis=0), *corners.max(axis=0)]])
+        prompt = scale_bounding_boxes(MockAnnotations(hbb, (160, 160)), 0.1)
+        prompted = create_obb_annotations_multi_model(prompt, [[mask]], 0.0, fallback_boxes=hbb, float_corners=True)
+        alone = masks_to_obbs([mask], opening_kernel_percentage=0.0, float_corners=True)
+        self.assertIsNotNone(prompted[2][0])
+        self.assertFalse(alone.fallbacks.any())
+        return [obbs[0][1:].reshape(4, 2) for obbs in (prompted[0], alone.obbs)]
+
+    def test_the_center_is_the_rectangles_at_every_angle_and_size(self):
+        for size in self.SIZES:
+            errors = []
+            for angle in self.ANGLES:
+                for center in self.CENTERS:
+                    corners, mask = rasterized_rectangle(center, size, angle)
+                    errors.append([quad.mean(axis=0) - center for quad in self.fit(corners, mask)])
+            errors = np.array(errors)
+            with self.subTest(size=size):
+                self.assertLess(np.abs(errors.mean(axis=0)).max(), 0.05, "no shift on average")
+                self.assertLess(np.abs(errors).max(), 0.5, "and none of half a pixel on any one box")
+
+    def test_an_upright_box_shares_its_hbbs_center_and_is_one_pixel_smaller(self):
+        """The fit runs through pixel centers, so it stops half a pixel short of the object on each side."""
+        for width, height in self.SIZES:
+            corners, mask = rasterized_rectangle((80 + width % 2 / 2, 80 + height % 2 / 2), (width, height), 0)
+            self.assertEqual(mask.sum(), width * height)
+            for quad in self.fit(corners, mask):
+                with self.subTest(width=width, height=height):
+                    np.testing.assert_allclose(quad.min(axis=0), corners.min(axis=0) + 0.5, atol=0.0051)
+                    np.testing.assert_allclose(quad.max(axis=0), corners.max(axis=0) - 0.5, atol=0.0051)
+
+
+class TestObjectsCutOffByTheImageEdge(unittest.TestCase):
+    """With `float_corners` a box reaches the last pixel of an object that the image edge cuts off."""
+
+    WIDTH, HEIGHT = 160, 120
+    # The object's own extent, measured from the image edge: one at each edge, and two in a corner
+    OBJECTS = {
+        "left": (0, 40, 30, 60),
+        "top": (50, 0, 80, 20),
+        "right": (130, 40, 160, 60),
+        "bottom": (50, 100, 80, 120),
+        "top left": (0, 0, 30, 20),
+        "bottom right": (130, 100, 160, 120),
+    }
+    INSIDE = (50, 40, 80, 60)
+
+    def convert(self, extent, hbb=None, scale=0.05, kernel=0.0, **kwargs):
+        """The envelope of the OBB fitted to an upright object, the mask it was fitted to and the object's own."""
+        x1, y1, x2, y2 = extent
+        mask = np.zeros((self.HEIGHT, self.WIDTH), dtype=bool)
+        mask[y1:y2, x1:x2] = True
+        boxes = np.array([[0, *(hbb or extent)]], dtype=float)
+        prompt = scale_bounding_boxes(MockAnnotations(boxes, (self.WIDTH, self.HEIGHT)), scale)
+        obbs, masks, contours, _ = create_obb_annotations_multi_model(
+            prompt, [[mask]], kernel, fallback_boxes=boxes, **kwargs
+        )
+        self.assertIsNotNone(contours[0])
+        quad = obbs[0][1:].reshape(4, 2)
+        return [*quad.min(axis=0).tolist(), *quad.max(axis=0).tolist()], masks[0], mask
+
+    def edge_flags(self, extent):
+        """What `hbb2obb-eval --exclude_edge_cases` and the `truncated` field of Pascal VOC make of a box."""
+        x1, y1, x2, y2 = extent
+        frame = formats.FrameAnnotations("f", self.WIDTH, self.HEIGHT, [formats.Box(0, formats.rect(*extent))])
+        with tempfile.TemporaryDirectory() as tmp:
+            formats.write_set([frame], Path(tmp), "voc", ["Car"], "hbb")
+            truncated = "<truncated>1</truncated>" in (Path(tmp) / "f.xml").read_text()
+        points = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+        return is_edge_box({"points": points}, self.WIDTH, self.HEIGHT), truncated
+
+    def test_the_box_runs_through_the_centers_of_the_outermost_pixels(self):
+        for kernel in (0.0, 0.15, -0.1):
+            for edge, (x1, y1, x2, y2) in self.OBJECTS.items():
+                with self.subTest(edge=edge, kernel=kernel):
+                    fitted, kept, mask = self.convert((x1, y1, x2, y2), kernel=kernel, float_corners=True)
+                    self.assertEqual(fitted, [x1 + 0.5, y1 + 0.5, x2 - 0.5, y2 - 0.5])
+                    np.testing.assert_array_equal(kept, mask)
+
+    def test_the_box_is_flagged_as_reaching_the_edge(self):
+        for edge, extent in self.OBJECTS.items():
+            with self.subTest(edge=edge):
+                fitted, _, _ = self.convert(extent, float_corners=True)
+                self.assertEqual(self.edge_flags(fitted), (True, True))
+        self.assertEqual(self.edge_flags(self.convert(self.INSIDE, float_corners=True)[0]), (False, False))
+
+    def test_a_tilted_object_keeps_its_outermost_pixels(self):
+        _, mask = rasterized_rectangle((6.0, 60.0), (60, 24), 30, shape=(self.HEIGHT, self.WIDTH))
+        ys, xs = np.nonzero(mask)
+        self.assertEqual(xs.min(), 0)
+        boxes = np.array([[0, 0, ys.min(), xs.max() + 1, ys.max() + 1]], dtype=float)
+        prompt = scale_bounding_boxes(MockAnnotations(boxes, (self.WIDTH, self.HEIGHT)), 0.05)
+        _, masks, _, _ = create_obb_annotations_multi_model(prompt, [[mask]], 0.0, float_corners=True)
+        np.testing.assert_array_equal(masks[0], mask)
+
+    def test_whole_pixel_output_drops_the_outermost_row_and_column(self):
+        expected = {
+            "left": [1, 40, 29, 59],
+            "top": [50, 1, 79, 19],
+            "right": [130, 40, 158, 59],
+            "bottom": [50, 100, 79, 118],
+            "top left": [1, 1, 29, 19],
+            "bottom right": [130, 100, 158, 118],
+        }
+        for edge, extent in self.OBJECTS.items():
+            with self.subTest(edge=edge):
+                self.assertEqual(self.convert(extent)[0], expected[edge])
+
+    def test_a_scaled_box_that_stops_short_of_the_image_edge_still_cuts_the_mask(self):
+        """The mask runs from edge to edge and the scaled HBB does not: nothing outside it enters the OBB."""
+        for scale in (0.05, -0.05):
+            with self.subTest(scale=scale):
+                fitted, _, _ = self.convert(
+                    (0, 40, self.WIDTH, 60), hbb=(20, 40, 140, 60), scale=scale, float_corners=True
+                )
+                margin = 120 * scale
+                self.assertEqual([fitted[0], fitted[2]], [20 - margin + 1.5, 140 + margin - 0.5])
+
+
 class TestFloatCorners(unittest.TestCase):
     """`float_corners` keeps what the fit found; without it every corner is a whole pixel, as before."""
 
@@ -1347,6 +1498,7 @@ class TestFloatCorners(unittest.TestCase):
         obbs, _, contours, _ = self.convert([self.mask], float_corners=True)
         fitted = cv2.boxPoints(cv2.minAreaRect(contours[0])).astype(float)
         self.assertTrue((obbs[0][1:] != np.trunc(obbs[0][1:])).any(), "the fixture must have fractional corners")
+        fitted += 0.5  # contour points are pixel indices, corners are measured from the image edge
         canonical = formats.canonicalize([formats.FrameAnnotations("f", 400, 300, [formats.Box(1, fitted)])])
         np.testing.assert_array_equal(obbs[0][1:].reshape(4, 2), canonical[0].boxes[0].quad)
 
@@ -1354,7 +1506,9 @@ class TestFloatCorners(unittest.TestCase):
         whole, _, whole_contours, whole_scores = self.convert([self.mask])
         kept, _, kept_contours, kept_scores = self.convert([self.mask], float_corners=True)
         self.assertEqual(kept[0][0], whole[0][0])
-        self.assertLessEqual(np.abs(kept[0][1:] - whole[0][1:]).max(), 1.0)
+        fitted = cv2.boxPoints(cv2.minAreaRect(whole_contours[0])).reshape(-1)
+        np.testing.assert_array_equal(whole[0][1:], fitted.astype(np.int32))
+        np.testing.assert_allclose(kept[0][1:], fitted + 0.5, atol=0.0051)
         np.testing.assert_array_equal(kept_contours[0], whole_contours[0])
         self.assertEqual(kept_scores, whole_scores)
 

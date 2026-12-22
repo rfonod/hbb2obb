@@ -37,6 +37,10 @@ DEFAULT_FRAGMENT_RATIO = 0.1
 # floor in pyproject.toml; the check in load_sam_model covers an environment that overrides it.
 SAM31_MIN_ULTRALYTICS = "8.4.148"
 
+# OpenCV numbers a contour point by its pixel, so the center of the first pixel is at 0. HBBs and
+# normalized coordinates are measured from the image edge, where that center is at 0.5.
+PIXEL_CENTER = 0.5
+
 
 @dataclass(frozen=True)
 class ConversionStats:
@@ -72,7 +76,8 @@ class MaskConversion:
     Attributes:
         obbs: ``(N, 9)`` array of ``class, x1, y1, ..., x4, y4`` in pixels, what the writers take
         confidences: One score per row, from the source ``confidence_source`` named
-        contours: The contour each OBB was fitted to, None where the row is a fallback
+        contours: The contour each OBB was fitted to, as OpenCV returns it (pixel indices), None
+            where the row is a fallback
         indices: The position in the input of the mask behind each row
     """
 
@@ -254,12 +259,16 @@ def hbb2obb(
         confidence_source: Which score the returned confidences carry: 'conversion' (the
                      heuristic conversion-quality score), 'detector' (the confidence read
                      from the HBB input file), or 'combined' (their product)
-        return_contours: If True, also return the per-object segmentation contours, in absolute
-                     image pixel coordinates, with None where the OBB is a fallback HBB
+        return_contours: If True, also return the per-object segmentation contours as OpenCV
+                     returns them, in absolute pixel indices (the center of the first pixel is
+                     at 0), with None where the OBB is a fallback HBB
         return_stats: If True, also return a ``ConversionStats`` for this frame
         models_dir: Checkpoint directory (default: ``$HBB2OBB_MODELS_DIR``, else ``models``)
         float_corners: If True, keep the corners, those of a fallback HBB included, to a hundredth
-                     of a pixel and return a float array; by default they are whole pixels
+                     of a pixel, measured from the image edge as the HBBs are, and return a float
+                     array; by default they are whole pixels, a fitted corner being a pixel index.
+                     It also fits an object the image edge cuts off up to its outermost pixels,
+                     which the default leaves out
 
     Returns:
         OBB annotations as a numpy array, with the requested extras appended in a tuple, in the
@@ -546,6 +555,31 @@ def hbb_corners(box: Sequence[float], float_corners: bool = False) -> List[float
     return [x1, y1, x2, y1, x2, y2, x1, y2]
 
 
+def _crop_to_box(mask: np.ndarray, box: Tuple[int, int, int, int], keep_image_edge: bool = False) -> np.ndarray:
+    """
+    A copy of the mask holding only what lies inside the box, given as the pixels its edges fall in.
+
+    Those pixels are themselves dropped. Where one is the outermost row or column of the image, the
+    box was clipped there and its edge cuts nothing off, so ``keep_image_edge`` keeps it: an object
+    the frame cuts off is then fitted up to the last pixel it has. Whole-pixel output does not ask
+    for it, which keeps it identical from version to version.
+    """
+    height, width = mask.shape
+    x_min, y_min, x_max, y_max = box
+    left, top, right, bottom = x_min + 1, y_min + 1, x_max, y_max
+    if keep_image_edge:
+        left = 0 if x_min <= 0 else left
+        top = 0 if y_min <= 0 else top
+        right = width if x_max >= width - 1 else right
+        bottom = height if y_max >= height - 1 else bottom
+    else:
+        right, bottom = min(width - 1, right), min(height - 1, bottom)
+
+    cropped = np.zeros_like(mask)
+    cropped[top:bottom, left:right] = mask[top:bottom, left:right]
+    return cropped
+
+
 class _MaskFit(NamedTuple):
     """What ``_fit_mask`` found: the last three are None, None and 0.0 when no contour is valid."""
 
@@ -571,7 +605,8 @@ def _fit_mask(
         box_area: Area of the box the object is expected to fill, which a contour is judged against
         opening_kernel_percentage: See ``apply_morphological_opening``
         fragment_ratio: See ``merge_fragment_contours``
-        float_corners: Keep the corners to a hundredth of a pixel rather than to whole ones
+        float_corners: Keep the corners to a hundredth of a pixel, measured from the image edge,
+                     rather than as whole pixel indices
     """
     # Opening trims thin protrusions, closing rejoins a fragmented vehicle; the sign picks one.
     # This runs before the largest contour is taken, which is the only point at which a mask
@@ -595,7 +630,7 @@ def _fit_mask(
     # Compute OBB
     rect = cv2.minAreaRect(fitted_contour)
     box_points = cv2.boxPoints(rect).flatten()
-    corners = _canonical_corners(box_points) if float_corners else box_points.astype(np.int32)
+    corners = _canonical_corners(box_points + PIXEL_CENTER) if float_corners else box_points.astype(np.int32)
 
     # Rectangularity: contour area over the min-area rotated rect area, clipped to [0, 1].
     # The area is the pieces' own, not the hull's, so bridging a gap cannot raise the score.
@@ -663,8 +698,8 @@ def masks_to_obbs(
         confidence_source: Which score the result carries: 'conversion' (how tightly the OBB wraps
                      the mask), 'detector' (the one passed in ``confidences``), or 'combined'
                      (their product)
-        float_corners: If True, keep the corners to a hundredth of a pixel and return a float
-                     array; by default they are whole pixels
+        float_corners: If True, keep the corners to a hundredth of a pixel, measured from the image
+                     edge, and return a float array; by default they are whole pixel indices
 
     Returns:
         A ``MaskConversion`` with the OBBs, their confidences and contours, and the index of the
@@ -693,7 +728,13 @@ def masks_to_obbs(
         x_max, y_max = x + width - 1, y + height - 1
         box_area = (x_max - x) * (y_max - y)
         fit = _fit_mask(mask, box_area, opening_kernel_percentage, fragment_ratio, float_corners)
-        corners = fit.corners if fit.contour is not None else hbb_corners([label, x, y, x_max, y_max], float_corners)
+        if fit.contour is not None:
+            corners = fit.corners
+        elif float_corners:
+            # From the image edge the pixels x to x_max span x to x_max + 1
+            corners = hbb_corners([label, x, y, x + width, y + height], float_corners)
+        else:
+            corners = hbb_corners([label, x, y, x_max, y_max])
         obbs.append([label, *corners])
         scores.append(float(fit.rectangularity))
         contours.append(fit.contour)
@@ -741,8 +782,9 @@ def create_obb_annotations_multi_model(
         fallback_boxes: The HBBs as read, before scaling, row for row with ``hbb_boxes``. A box
                      with no usable mask is emitted as its row here, rounded to whole pixels;
                      without it, as its row of ``hbb_boxes``
-        float_corners: Keep every corner, a fallback's included, to a hundredth of a pixel
-                     rather than to whole ones
+        float_corners: Keep every corner, a fallback's included, to a hundredth of a pixel,
+                     measured from the image edge, rather than to whole ones, and keep the
+                     outermost pixels of the image in the mask of a box that reaches them
 
     Returns:
         Tuple containing:
@@ -801,19 +843,10 @@ def create_obb_annotations_multi_model(
         # Aggregate masks using majority voting
         aggregated_hbb_mask = aggregate_masks_by_majority_vote(best_hbb_masks)
 
-        # Constrain mask to image dimensions
-        mask_height, mask_width = aggregated_hbb_mask.shape
-        x_min_c = max(0, x_min)
-        y_min_c = max(0, y_min)
-        x_max_c = min(mask_width - 1, x_max)
-        y_max_c = min(mask_height - 1, y_max)
-
         # Crop mask to bounding box
-        aggregated_hbb_mask_cropped = aggregated_hbb_mask.copy()
-        aggregated_hbb_mask_cropped[:, : x_min_c + 1] = False
-        aggregated_hbb_mask_cropped[:, x_max_c:] = False
-        aggregated_hbb_mask_cropped[: y_min_c + 1, :] = False
-        aggregated_hbb_mask_cropped[y_max_c:, :] = False
+        aggregated_hbb_mask_cropped = _crop_to_box(
+            aggregated_hbb_mask, (x_min, y_min, x_max, y_max), keep_image_edge=float_corners
+        )
 
         # Clean the mask and fit the rotated box to what is left of it
         fit = _fit_mask(
@@ -1159,6 +1192,7 @@ def save_polygon_annotations(
     normalize: bool = False,
     img_shape: Tuple[int, int] = None,
     precision: int = DEFAULT_NORMALIZED_PRECISION,
+    float_corners: bool = False,
 ) -> None:
     """
     Save the segmentation polygons to a text file, as a tighter alternative to the OBBs.
@@ -1187,6 +1221,9 @@ def save_polygon_annotations(
                      OBB file it sits beside, so one directory never mixes the two conventions.
         img_shape: (width, height) of the frame, required when ``normalize`` is set
         precision: Decimal places for normalized output; ignored for absolute output
+        float_corners: Set where the OBBs were made with ``float_corners``: the contour points are
+                     then measured from the image edge, as those corners are, rather than written
+                     as pixel indices
     """
     if contours is None or len(contours) != len(obb_annotations):
         raise ValueError(
@@ -1206,6 +1243,8 @@ def save_polygon_annotations(
                 points = np.asarray(obb[1:], dtype=np.float64).reshape(-1, 2)
             else:
                 points = simplify_contour(contours[i], simplify_epsilon)
+                if float_corners:
+                    points = points + PIXEL_CENTER
             line = f"{int(obb[0])} " + coordinate_fields(
                 np.asarray(points).reshape(-1), normalize, img_shape, precision
             )

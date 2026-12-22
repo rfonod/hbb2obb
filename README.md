@@ -31,7 +31,7 @@
 - **Confidence scoring**: a per-OBB quality score flags fallbacks and low-confidence conversions for triage, optionally combined with the detector confidence from the input, written as an extra column or to a side-car directory that leaves the label files standard ([details](#confidence-scores)).
 - **Polygon output**: optionally save the segmentation contour behind each OBB, row-aligned with the OBB file, as a tighter object outline for downstream masking ([details](#data-format)).
 - **Masks from other sources**: `masks_to_obbs()` fits OBBs to binary masks you already have, with the same mask cleaning and no model run ([details](https://rfonod.github.io/hbb2obb/guides/convert/#masks-from-other-sources)).
-- **Sub-pixel corners**: `--float_corners` keeps the OBB corners to a hundredth of a pixel instead of whole pixels.
+- **Sub-pixel corners**: `--float_corners` keeps the OBB corners to a hundredth of a pixel, measured from the image edge as the HBBs are, instead of whole pixels ([details](https://rfonod.github.io/hbb2obb/guides/data-format/#pixel-coordinates)).
 - **Evaluation tools**: assess OBB accuracy against ground truth on mean and median IoU, orientation error, and the share of matched boxes above IoU 0.5, 0.75, 0.85 and 0.9, overall and per class.
 - **Accuracy breakdown**: cut one evaluation by ground-truth orientation, size, frame edge, `difficult` flag and class, beside an identity baseline and the converted-to-reference side ratios, as a report, a YAML and a figure.
 - **Hyperparameter optimization**: search SAM inference resolutions, HBB scale factors and opening kernels for the best settings on your data, one sweep at a time or a whole benchmark from a config file.
@@ -346,7 +346,9 @@ class_id x_center y_center width height [confidence]
 class_id x1 y1 x2 y2 x3 y3 x4 y4 [confidence]
 ```
 
-With `--save_polygon`, the segmentation contour behind each OBB goes to a parallel, row-aligned directory. The [annotation format guide](https://rfonod.github.io/hbb2obb/guides/data-format/) has the polygon layout, the precision of normalized output and the label map.
+With `--save_polygon`, the segmentation contour behind each OBB goes to a parallel, row-aligned directory.
+
+HBBs count from the image edge, where the first pixel spans `0` to `1`. OBBs and polygons do too with `--float_corners`; by default they are whole pixel indices, about 0.9 px (OBBs) and 0.5 px (polygons) further up and left. The [annotation format guide](https://rfonod.github.io/hbb2obb/guides/data-format/) has the [coordinate convention](https://rfonod.github.io/hbb2obb/guides/data-format/#pixel-coordinates), the polygon layout, the precision of normalized output and the label map.
 
 ## Best Practices
 

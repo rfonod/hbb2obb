@@ -95,6 +95,16 @@ def test_read_polygons_handles_the_optional_confidence_column(tmp_path):
     assert polygons[1][-1].tolist() == [5, 6]
 
 
+@pytest.mark.parametrize("noise", [0.0, 0.004, -0.004])
+def test_a_contour_on_half_pixels_draws_as_evenly_as_one_on_whole_pixels(noise):
+    """`--float_corners` writes contour points at the pixel centers, and --normalize adds a rounding error."""
+    contour = np.array([[10, 10], [11, 11], [12, 11], [13, 12], [14, 20], [9, 21]], dtype=float)
+    expected, drawn = np.zeros((40, 40, 3), np.uint8), np.zeros((40, 40, 3), np.uint8)
+    viewer.draw_polygons(expected, [contour])
+    viewer.draw_polygons(drawn, [contour + 0.5 + noise])
+    np.testing.assert_array_equal(drawn, expected)
+
+
 def test_read_polygons_of_a_missing_file_is_empty(tmp_path):
     assert viewer.read_polygons(tmp_path / "nope.txt") == []
 
