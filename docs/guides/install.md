@@ -84,10 +84,10 @@ The SAM checkpoints range from about 40 MB (`mobile_sam`) to 1.2 GB (`sam_l`).
 
 These weights are **not** downloaded automatically:
 
-| Model | `--sam_models` | Checkpoint | Ultralytics |
-| :--- | :--- | :--- | :--- |
-| [SAM 3](https://huggingface.co/facebook/sam3) | `sam3` | [`sam3.pt`](https://huggingface.co/facebook/sam3/resolve/main/sam3.pt?download=true) | any supported version |
-| [SAM 3.1](https://huggingface.co/facebook/sam3.1) | `sam3.1_multiplex` | [`sam3.1_multiplex.pt`](https://huggingface.co/facebook/sam3.1/resolve/main/sam3.1_multiplex.pt?download=true) | 8.4.148 or newer |
+| Model | `--sam_models` | Checkpoint |
+| :--- | :--- | :--- |
+| [SAM 3](https://huggingface.co/facebook/sam3) | `sam3` | [`sam3.pt`](https://huggingface.co/facebook/sam3/resolve/main/sam3.pt?download=true) |
+| [SAM 3.1](https://huggingface.co/facebook/sam3.1) | `sam3.1_multiplex` | [`sam3.1_multiplex.pt`](https://huggingface.co/facebook/sam3.1/resolve/main/sam3.1_multiplex.pt?download=true) |
 
 1. Request access on the model's Hugging Face page. The weights are released under Meta's SAM License.
 2. Once approved, download the checkpoint.

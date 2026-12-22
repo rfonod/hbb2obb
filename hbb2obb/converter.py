@@ -33,7 +33,8 @@ DEFAULT_NORMALIZED_PRECISION = formats.DEFAULT_NORMALIZED_PRECISION
 DEFAULT_FRAGMENT_RATIO = 0.1
 
 # The first ultralytics release that maps the SAM 3.1 checkpoint keys. Older ones load the file
-# without complaint and leave the prompt encoder and mask decoder at random weights.
+# without complaint and leave the prompt encoder and mask decoder at random weights. It is also the
+# floor in pyproject.toml; the check in load_sam_model covers an environment that overrides it.
 SAM31_MIN_ULTRALYTICS = "8.4.148"
 
 

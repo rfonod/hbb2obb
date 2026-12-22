@@ -60,7 +60,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "ultralytics>=8.3.237",
+    "ultralytics>=8.4.148",
     "numpy>=1.23.0",
     "opencv-python>=4.7.0",
     "shapely>=2.0.7",

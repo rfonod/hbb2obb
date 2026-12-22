@@ -118,7 +118,7 @@ Unlike other SAM models, SAM 3 (`sam3.pt`) and SAM 3.1 (`sam3.1_multiplex.pt`) w
 2. Once approved, download [`sam3.pt`](https://huggingface.co/facebook/sam3/resolve/main/sam3.pt?download=true) or [`sam3.1_multiplex.pt`](https://huggingface.co/facebook/sam3.1/resolve/main/sam3.1_multiplex.pt?download=true).
 3. Place the file, under that name, in the models directory (`models/` relative to where you run the conversion, or `HBB2OBB_MODELS_DIR` / `--models_dir` if you set one).
 
-Select them with `--sam_models sam3` or `--sam_models sam3.1_multiplex`. SAM 3.1 needs Ultralytics 8.4.148 or newer (`pip install -U ultralytics`).
+Select them with `--sam_models sam3` or `--sam_models sam3.1_multiplex`.
 
 See the [Ultralytics SAM 3 documentation](https://docs.ultralytics.com/models/sam-3/) for more.
 
