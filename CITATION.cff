@@ -15,7 +15,7 @@ identifiers:
 repository-code: 'https://github.com/rfonod/hbb2obb'
 url: 'https://github.com/rfonod/hbb2obb'
 license: MIT
-version: 1.13.1
+version: 1.14.0
 date-released: '2026-12-22'
 preferred-citation:
   type: article
