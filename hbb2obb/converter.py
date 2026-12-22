@@ -266,7 +266,9 @@ def hbb2obb(
         models_dir: Checkpoint directory (default: ``$HBB2OBB_MODELS_DIR``, else ``models``)
         float_corners: If True, keep the corners, those of a fallback HBB included, to a hundredth
                      of a pixel, measured from the image edge as the HBBs are, and return a float
-                     array; by default they are whole pixels, a fitted corner being a pixel index
+                     array; by default they are whole pixels, a fitted corner being a pixel index.
+                     It also fits an object the image edge cuts off up to its outermost pixels,
+                     which the default leaves out
 
     Returns:
         OBB annotations as a numpy array, with the requested extras appended in a tuple, in the
@@ -553,6 +555,31 @@ def hbb_corners(box: Sequence[float], float_corners: bool = False) -> List[float
     return [x1, y1, x2, y1, x2, y2, x1, y2]
 
 
+def _crop_to_box(mask: np.ndarray, box: Tuple[int, int, int, int], keep_image_edge: bool = False) -> np.ndarray:
+    """
+    A copy of the mask holding only what lies inside the box, given as the pixels its edges fall in.
+
+    Those pixels are themselves dropped. Where one is the outermost row or column of the image, the
+    box was clipped there and its edge cuts nothing off, so ``keep_image_edge`` keeps it: an object
+    the frame cuts off is then fitted up to the last pixel it has. Whole-pixel output does not ask
+    for it, which keeps it identical from version to version.
+    """
+    height, width = mask.shape
+    x_min, y_min, x_max, y_max = box
+    left, top, right, bottom = x_min + 1, y_min + 1, x_max, y_max
+    if keep_image_edge:
+        left = 0 if x_min <= 0 else left
+        top = 0 if y_min <= 0 else top
+        right = width if x_max >= width - 1 else right
+        bottom = height if y_max >= height - 1 else bottom
+    else:
+        right, bottom = min(width - 1, right), min(height - 1, bottom)
+
+    cropped = np.zeros_like(mask)
+    cropped[top:bottom, left:right] = mask[top:bottom, left:right]
+    return cropped
+
+
 class _MaskFit(NamedTuple):
     """What ``_fit_mask`` found: the last three are None, None and 0.0 when no contour is valid."""
 
@@ -756,7 +783,8 @@ def create_obb_annotations_multi_model(
                      with no usable mask is emitted as its row here, rounded to whole pixels;
                      without it, as its row of ``hbb_boxes``
         float_corners: Keep every corner, a fallback's included, to a hundredth of a pixel,
-                     measured from the image edge, rather than to whole ones
+                     measured from the image edge, rather than to whole ones, and keep the
+                     outermost pixels of the image in the mask of a box that reaches them
 
     Returns:
         Tuple containing:
@@ -815,19 +843,10 @@ def create_obb_annotations_multi_model(
         # Aggregate masks using majority voting
         aggregated_hbb_mask = aggregate_masks_by_majority_vote(best_hbb_masks)
 
-        # Constrain mask to image dimensions
-        mask_height, mask_width = aggregated_hbb_mask.shape
-        x_min_c = max(0, x_min)
-        y_min_c = max(0, y_min)
-        x_max_c = min(mask_width - 1, x_max)
-        y_max_c = min(mask_height - 1, y_max)
-
         # Crop mask to bounding box
-        aggregated_hbb_mask_cropped = aggregated_hbb_mask.copy()
-        aggregated_hbb_mask_cropped[:, : x_min_c + 1] = False
-        aggregated_hbb_mask_cropped[:, x_max_c:] = False
-        aggregated_hbb_mask_cropped[: y_min_c + 1, :] = False
-        aggregated_hbb_mask_cropped[y_max_c:, :] = False
+        aggregated_hbb_mask_cropped = _crop_to_box(
+            aggregated_hbb_mask, (x_min, y_min, x_max, y_max), keep_image_edge=float_corners
+        )
 
         # Clean the mask and fit the rotated box to what is left of it
         fit = _fit_mask(

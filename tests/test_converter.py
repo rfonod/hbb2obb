@@ -24,7 +24,7 @@ from hbb2obb.converter import (
     scale_bounding_boxes,
     unpack_results,
 )
-from hbb2obb.evaluator import parse_obb_file
+from hbb2obb.evaluator import is_edge_box, parse_obb_file
 
 
 class MockAnnotations:
@@ -1390,6 +1390,93 @@ class TestCornersLieOnTheImage(unittest.TestCase):
                 with self.subTest(width=width, height=height):
                     np.testing.assert_allclose(quad.min(axis=0), corners.min(axis=0) + 0.5, atol=0.0051)
                     np.testing.assert_allclose(quad.max(axis=0), corners.max(axis=0) - 0.5, atol=0.0051)
+
+
+class TestObjectsCutOffByTheImageEdge(unittest.TestCase):
+    """With `float_corners` a box reaches the last pixel of an object that the image edge cuts off."""
+
+    WIDTH, HEIGHT = 160, 120
+    # The object's own extent, measured from the image edge: one at each edge, and two in a corner
+    OBJECTS = {
+        "left": (0, 40, 30, 60),
+        "top": (50, 0, 80, 20),
+        "right": (130, 40, 160, 60),
+        "bottom": (50, 100, 80, 120),
+        "top left": (0, 0, 30, 20),
+        "bottom right": (130, 100, 160, 120),
+    }
+    INSIDE = (50, 40, 80, 60)
+
+    def convert(self, extent, hbb=None, scale=0.05, kernel=0.0, **kwargs):
+        """The envelope of the OBB fitted to an upright object, the mask it was fitted to and the object's own."""
+        x1, y1, x2, y2 = extent
+        mask = np.zeros((self.HEIGHT, self.WIDTH), dtype=bool)
+        mask[y1:y2, x1:x2] = True
+        boxes = np.array([[0, *(hbb or extent)]], dtype=float)
+        prompt = scale_bounding_boxes(MockAnnotations(boxes, (self.WIDTH, self.HEIGHT)), scale)
+        obbs, masks, contours, _ = create_obb_annotations_multi_model(
+            prompt, [[mask]], kernel, fallback_boxes=boxes, **kwargs
+        )
+        self.assertIsNotNone(contours[0])
+        quad = obbs[0][1:].reshape(4, 2)
+        return [*quad.min(axis=0).tolist(), *quad.max(axis=0).tolist()], masks[0], mask
+
+    def edge_flags(self, extent):
+        """What `hbb2obb-eval --exclude_edge_cases` and the `truncated` field of Pascal VOC make of a box."""
+        x1, y1, x2, y2 = extent
+        frame = formats.FrameAnnotations("f", self.WIDTH, self.HEIGHT, [formats.Box(0, formats.rect(*extent))])
+        with tempfile.TemporaryDirectory() as tmp:
+            formats.write_set([frame], Path(tmp), "voc", ["Car"], "hbb")
+            truncated = "<truncated>1</truncated>" in (Path(tmp) / "f.xml").read_text()
+        points = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+        return is_edge_box({"points": points}, self.WIDTH, self.HEIGHT), truncated
+
+    def test_the_box_runs_through_the_centers_of_the_outermost_pixels(self):
+        for kernel in (0.0, 0.15, -0.1):
+            for edge, (x1, y1, x2, y2) in self.OBJECTS.items():
+                with self.subTest(edge=edge, kernel=kernel):
+                    fitted, kept, mask = self.convert((x1, y1, x2, y2), kernel=kernel, float_corners=True)
+                    self.assertEqual(fitted, [x1 + 0.5, y1 + 0.5, x2 - 0.5, y2 - 0.5])
+                    np.testing.assert_array_equal(kept, mask)
+
+    def test_the_box_is_flagged_as_reaching_the_edge(self):
+        for edge, extent in self.OBJECTS.items():
+            with self.subTest(edge=edge):
+                fitted, _, _ = self.convert(extent, float_corners=True)
+                self.assertEqual(self.edge_flags(fitted), (True, True))
+        self.assertEqual(self.edge_flags(self.convert(self.INSIDE, float_corners=True)[0]), (False, False))
+
+    def test_a_tilted_object_keeps_its_outermost_pixels(self):
+        _, mask = rasterized_rectangle((6.0, 60.0), (60, 24), 30, shape=(self.HEIGHT, self.WIDTH))
+        ys, xs = np.nonzero(mask)
+        self.assertEqual(xs.min(), 0)
+        boxes = np.array([[0, 0, ys.min(), xs.max() + 1, ys.max() + 1]], dtype=float)
+        prompt = scale_bounding_boxes(MockAnnotations(boxes, (self.WIDTH, self.HEIGHT)), 0.05)
+        _, masks, _, _ = create_obb_annotations_multi_model(prompt, [[mask]], 0.0, float_corners=True)
+        np.testing.assert_array_equal(masks[0], mask)
+
+    def test_whole_pixel_output_drops_the_outermost_row_and_column(self):
+        expected = {
+            "left": [1, 40, 29, 59],
+            "top": [50, 1, 79, 19],
+            "right": [130, 40, 158, 59],
+            "bottom": [50, 100, 79, 118],
+            "top left": [1, 1, 29, 19],
+            "bottom right": [130, 100, 158, 118],
+        }
+        for edge, extent in self.OBJECTS.items():
+            with self.subTest(edge=edge):
+                self.assertEqual(self.convert(extent)[0], expected[edge])
+
+    def test_a_scaled_box_that_stops_short_of_the_image_edge_still_cuts_the_mask(self):
+        """The mask runs from edge to edge and the scaled HBB does not: nothing outside it enters the OBB."""
+        for scale in (0.05, -0.05):
+            with self.subTest(scale=scale):
+                fitted, _, _ = self.convert(
+                    (0, 40, self.WIDTH, 60), hbb=(20, 40, 140, 60), scale=scale, float_corners=True
+                )
+                margin = 120 * scale
+                self.assertEqual([fitted[0], fitted[2]], [20 - margin + 1.5, 140 + margin - 0.5])
 
 
 class TestFloatCorners(unittest.TestCase):
