@@ -28,6 +28,7 @@ SUPPORTED_SAM_MODELS = [
     "sam2.1_b",
     "sam2.1_l",
     "sam3",
+    "sam3.1_multiplex",
     "FastSAM-s",
     "FastSAM-x",
 ]

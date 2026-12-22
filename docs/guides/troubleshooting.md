@@ -22,8 +22,11 @@
 **Weights download again in every directory**
 :   Without a setting, checkpoints go to `models/` in the working directory. Set `HBB2OBB_MODELS_DIR` once; see [Model weights](install.md#model-weights).
 
-**`sam3` cannot be found**
-:   SAM 3 is gated and is not downloaded automatically; see [SAM 3](install.md#sam-3).
+**`sam3.pt` or `sam3.1_multiplex.pt` cannot be found**
+:   SAM 3 and 3.1 are gated and are not downloaded automatically; see [SAM 3 and 3.1](install.md#sam-3).
+
+**`sam3.1_multiplex needs ultralytics 8.4.148 or newer`**
+:   Older versions load SAM 3.1 with parts at random weights. Run `pip install -U ultralytics`.
 
 **CUDA out of memory**
 :   Memory grows with `--imgsz` and with the number of objects in a frame, and every model of an ensemble stays loaded for the whole run. Lower `--imgsz`, use fewer or smaller models, or pass `--device cpu`.

@@ -58,7 +58,7 @@ HBB2OBB needs Python 3.10 to 3.14:
 pip install hbb2obb
 ```
 
-SAM weights download on first use into `models/` in the working directory. [Installation](guides/install.md) covers conda, uv and source installs, where to keep the weights, and SAM 3, which has to be downloaded by hand.
+SAM weights download on first use into `models/` in the working directory. [Installation](guides/install.md) covers conda, uv and source installs, where to keep the weights, and SAM 3 and 3.1, which have to be downloaded by hand.
 
 ## Try it
 

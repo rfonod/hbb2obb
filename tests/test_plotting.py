@@ -532,6 +532,7 @@ def test_short_names_tell_every_supported_model_apart():
     short = [plotting.short_model_name(m) for m in SUPPORTED_SAM_MODELS]
     assert len(set(short)) == len(short)
     assert plotting.short_run_name(["sam_l", "sam2.1_b", "mobile_sam", "FastSAM-s"]) == "L+2.1B+M+FS"
+    assert plotting.short_model_name("sam3.1_multiplex") == "3.1"
 
 
 def test_the_print_figure_is_a_reproducible_pdf_with_embeddable_fonts(tmp_path):

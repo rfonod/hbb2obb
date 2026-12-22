@@ -26,7 +26,7 @@
 - **HBB to OBB conversion**: converts YOLO-format horizontal bounding boxes to oriented bounding boxes, in absolute px or, with `--normalize`, relative to `[0, 1]` for Ultralytics training ([details](#data-format)).
 - **HBB detection**: produce the horizontal boxes in the first place with any Ultralytics detector, local, from the Ultralytics catalogue, or from Hugging Face ([details](#detecting-hbbs)).
 - **Segmentation-based**: uses state-of-the-art SAM models for accurate object boundary detection.
-- **Multiple model support**: SAM, SAM2, SAM2.1, SAM3, Mobile SAM, and FastSAM families ([details](https://docs.ultralytics.com/models/sam/)).
+- **Multiple model support**: SAM, SAM2, SAM2.1, SAM3, SAM3.1, Mobile SAM, and FastSAM families ([details](https://docs.ultralytics.com/models/sam/)).
 - **Model ensemble**: combine multiple models via majority voting for enhanced accuracy.
 - **Confidence scoring**: a per-OBB quality score flags fallbacks and low-confidence conversions for triage, optionally combined with the detector confidence from the input, written as an extra column or to a side-car directory that leaves the label files standard ([details](#confidence-scores)).
 - **Polygon output**: optionally save the segmentation contour behind each OBB, row-aligned with the OBB file, as a tighter object outline for downstream masking ([details](#data-format)).
@@ -74,7 +74,7 @@ pip install hbb2obb
 Also works with [uv](https://docs.astral.sh/uv/) (`uv pip install hbb2obb`) and conda.
 
 > [!NOTE]
-> SAM model weights are downloaded automatically by [Ultralytics](https://docs.ultralytics.com/models/sam/) on first use into a `models/` directory relative to your **current working directory**. Detector weights for `hbb2obb-detect` land there too. To keep one copy wherever you run from, set `HBB2OBB_MODELS_DIR` once (e.g. `export HBB2OBB_MODELS_DIR=~/.cache/hbb2obb`), or pass `--models_dir` to `hbb2obb`, `hbb2obb-detect` or `hbb2obb-optimize`; the flag wins over the variable. The one exception is SAM 3, which must be downloaded manually (see below).
+> SAM model weights are downloaded automatically by [Ultralytics](https://docs.ultralytics.com/models/sam/) on first use into a `models/` directory relative to your **current working directory**. Detector weights for `hbb2obb-detect` land there too. To keep one copy wherever you run from, set `HBB2OBB_MODELS_DIR` once (e.g. `export HBB2OBB_MODELS_DIR=~/.cache/hbb2obb`), or pass `--models_dir` to `hbb2obb`, `hbb2obb-detect` or `hbb2obb-optimize`; the flag wins over the variable. The one exception is SAM 3 and 3.1, which must be downloaded manually (see below).
 
 Every command checks PyPI once a day, in the background, for a newer HBB2OBB release and prints a one-line notice if one exists. The check never blocks, never fails a run, and is silent when offline. Set `HBB2OBB_DISABLE_UPDATE_CHECK=1` to turn it off.
 
@@ -110,13 +110,15 @@ The `-e` flag makes your local changes take effect without reinstalling; the `[d
 </details>
 
 <details>
-<summary><b>SAM 3 model weights (manual download required)</b></summary>
+<summary><b>SAM 3 and 3.1 model weights (manual download required)</b></summary>
 
-Unlike other SAM models, SAM 3 weights (`sam3.pt`) are **not** auto-downloaded by Ultralytics. To use SAM 3:
+Unlike other SAM models, SAM 3 (`sam3.pt`) and SAM 3.1 (`sam3.1_multiplex.pt`) weights are **not** auto-downloaded by Ultralytics. To use them:
 
-1. Request access on the [SAM 3 model page on Hugging Face](https://huggingface.co/facebook/sam3).
-2. Once approved, download [`sam3.pt`](https://huggingface.co/facebook/sam3/resolve/main/sam3.pt?download=true).
-3. Place `sam3.pt` in the models directory (`models/` relative to where you run the conversion, or `HBB2OBB_MODELS_DIR` / `--models_dir` if you set one).
+1. Request access on the [SAM 3](https://huggingface.co/facebook/sam3) or [SAM 3.1](https://huggingface.co/facebook/sam3.1) model page on Hugging Face. The weights are released under Meta's SAM License.
+2. Once approved, download [`sam3.pt`](https://huggingface.co/facebook/sam3/resolve/main/sam3.pt?download=true) or [`sam3.1_multiplex.pt`](https://huggingface.co/facebook/sam3.1/resolve/main/sam3.1_multiplex.pt?download=true).
+3. Place the file, under that name, in the models directory (`models/` relative to where you run the conversion, or `HBB2OBB_MODELS_DIR` / `--models_dir` if you set one).
+
+Select them with `--sam_models sam3` or `--sam_models sam3.1_multiplex`.
 
 See the [Ultralytics SAM 3 documentation](https://docs.ultralytics.com/models/sam-3/) for more.
 
