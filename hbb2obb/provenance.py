@@ -281,7 +281,8 @@ def coordinate_convention(normalize: bool, precision: Optional[int]) -> str:
 
     The decimals belong here because they change the bytes: a set rewritten at a different
     precision is a different set, and a record that omits them does not reproduce it. They are
-    absent where the writer has none to give, as the conversion's absolute output is integral.
+    absent where the writer has none to give, as the conversion's absolute output is integral
+    unless its record says the corners were kept to a fraction of a pixel.
     """
     convention = "normalized to [0, 1]" if normalize else "absolute pixels"
     return convention + (f", {precision} decimals" if precision is not None else "")
@@ -311,6 +312,7 @@ def write_conversion_provenance(
     polygon_epsilon: float = 0.0,
     total_boxes: Optional[int] = None,
     fallback_boxes: Optional[int] = None,
+    float_corners: bool = False,
 ) -> int:
     """
     Record the settings an `hbb2obb` conversion actually ran with.
@@ -348,6 +350,8 @@ def write_conversion_provenance(
         command += ["--normalize"]
         if precision is not None:
             command += ["--precision", str(precision)]
+    if float_corners:
+        command += ["--float_corners"]
     if device:
         command += ["--device", device]
     if model_kwargs:
@@ -371,6 +375,7 @@ def write_conversion_provenance(
         f"Confidence written       : {confidence_placement(save_confidence, confidence_dir)}",
         f"Polygons written         : {polygon_placement(save_polygon, polygon_dir, polygon_epsilon)}",
         f"Coordinates              : {coordinate_convention(normalize, precision)}",
+        *(["OBB corners              : kept to 0.01 px"] if float_corners else []),
         f"Inference device         : {device if device else 'ultralytics default'}",
     ]
     if model_kwargs:
