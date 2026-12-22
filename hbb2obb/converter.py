@@ -8,10 +8,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import cv2
 import numpy as np
+import ultralytics
 from ultralytics import SAM, FastSAM
 
 from hbb2obb import formats
 from hbb2obb.utils import Annotations, get_hbb_dir
+from hbb2obb.version_check import _parse_version
 from hbb2obb.weights import resolve_models_dir
 
 # Cache of loaded SAM/FastSAM model instances, keyed by the resolved weights path, so that
@@ -29,6 +31,10 @@ DEFAULT_NORMALIZED_PRECISION = formats.DEFAULT_NORMALIZED_PRECISION
 # Vision OBB tuning set a piece this large appears on 8 boxes in 4245 and is a genuine part of
 # the vehicle every time; below this floor the pieces are neighbours and noise.
 DEFAULT_FRAGMENT_RATIO = 0.1
+
+# The first ultralytics release that maps the SAM 3.1 checkpoint keys. Older ones load the file
+# without complaint and leave the prompt encoder and mask decoder at random weights.
+SAM31_MIN_ULTRALYTICS = "8.4.148"
 
 
 @dataclass(frozen=True)
@@ -77,7 +83,17 @@ def load_sam_model(model_name: str, models_dir: Optional[Path] = None):
 
     Returns:
         The loaded ultralytics SAM or FastSAM model instance.
+
+    Raises:
+        RuntimeError: If a SAM 3.1 model is asked for and the installed ultralytics cannot load it correctly.
     """
+    if model_name.startswith("sam3.1") and _parse_version(ultralytics.__version__) < _parse_version(
+        SAM31_MIN_ULTRALYTICS
+    ):
+        raise RuntimeError(
+            f"{model_name} needs ultralytics {SAM31_MIN_ULTRALYTICS} or newer (installed: {ultralytics.__version__}); "
+            "older versions load it with parts at random weights. Upgrade with: pip install -U ultralytics"
+        )
     model_path = sam_checkpoint_path(model_name, models_dir)
     cache_key = str(model_path)
     if cache_key not in _MODEL_CACHE:

@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -355,6 +356,23 @@ class TestModelCache(unittest.TestCase):
     def test_checkpoints_load_from_the_models_directory_given(self):
         load_sam_model("sam_b", models_dir=Path("/weights"))
         self.assertEqual(self.sam_calls, [str(Path("/weights") / "sam_b.pt")])
+
+    def test_sam31_is_refused_on_an_ultralytics_that_loads_it_with_random_weights(self):
+        for name in ("sam3.1_multiplex", "sam3.1_multiplex.pt"):
+            with mock.patch("ultralytics.__version__", "8.4.147"), self.assertRaisesRegex(RuntimeError, "8.4.148"):
+                load_sam_model(name)
+        self.assertEqual(self.sam_calls, [])
+
+    def test_sam31_loads_from_the_first_ultralytics_that_supports_it(self):
+        with mock.patch("ultralytics.__version__", "8.4.148"):
+            load_sam_model("sam3.1_multiplex", models_dir=Path("/weights"))
+        self.assertEqual(self.sam_calls, [str(Path("/weights") / "sam3.1_multiplex.pt")])
+
+    def test_the_sam31_floor_does_not_apply_to_other_models(self):
+        with mock.patch("ultralytics.__version__", "8.3.237"):
+            load_sam_model("sam3")
+            load_sam_model("sam_b")
+        self.assertEqual(len(self.sam_calls), 2)
 
 
 class TestConfidence(unittest.TestCase):

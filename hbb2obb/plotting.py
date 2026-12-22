@@ -829,10 +829,12 @@ LABEL_DIRECTIONS = ((1, 0), (-1, 0), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7
 def short_model_name(model: str) -> str:
     """
     A model's name as a figure label can afford it: ``sam_l`` is L, ``sam2.1_b`` 2.1B,
-    ``mobile_sam`` M, ``sam3`` 3, ``FastSAM-s`` FS. The figure prints the key beneath itself.
+    ``mobile_sam`` M, ``sam3`` 3, ``sam3.1_multiplex`` 3.1, ``FastSAM-s`` FS. The figure prints the key beneath itself.
     """
     if model == "mobile_sam":
         return "M"
+    if model == "sam3.1_multiplex":
+        return "3.1"
     if model.startswith("FastSAM-"):
         return "F" + model.split("-", 1)[1].upper()
     if model.startswith("sam"):
