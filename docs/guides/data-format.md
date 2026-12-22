@@ -52,6 +52,10 @@ Measured from the image edge, a default OBB lies about 0.9 px too far up and lef
 
 In Python, `float_corners=True` does the same for `hbb2obb()`, `masks_to_obbs()` and `save_polygon_annotations()`. The contours the first two return are always pixel indices, as OpenCV reads and draws them.
 
+### Objects at the image edge
+
+An object the frame cuts off has mask pixels up to the outermost row or column of the image. With `--float_corners`, its box is fitted to all of them: an upright one starts at `0.5` or ends at the image size minus `0.5`. By default that row or column is left out before the mask is opened or closed. With opening or no kernel, the default box therefore stops 1 px short of the object's last pixel; closing fills the pixel back in.
+
 ## Confidence side-car
 
 With `--confidence_dir`, `labels_confidence/<image stem>.txt` holds one score per line, row-aligned with the label file:

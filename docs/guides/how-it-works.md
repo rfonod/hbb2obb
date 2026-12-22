@@ -50,6 +50,8 @@ An even-sized ensemble is therefore unanimous at two models and stricter than th
 
 The voted mask is cut to the inside of the scaled box. Nothing outside the prompt can enter the OBB.
 
+The pixels the box edges fall in are dropped as well. Where the scaled box reaches the image edge, that is the outermost row or column of the image, and `--float_corners` keeps it. See [Objects at the image edge](data-format.md#objects-at-the-image-edge).
+
 ## 6. Open or close
 
 `--opening_kernel_percentage` / `-okp` (default `0.15`) applies one morphological operation with a square kernel. Its side is the magnitude of the value times the shorter side of the upright rectangle around the mask's largest region, made odd and at least 3 px. The sign picks the operation:
