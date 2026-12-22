@@ -68,11 +68,11 @@ The outer contours of the mask are found, and one is **valid** when its area is 
 
 ## 8. Fit the rotated box
 
-`cv2.minAreaRect` fits the minimum-area rotated rectangle to the contour, and its four corners, in integer pixels, are the OBB.
+`cv2.minAreaRect` fits the minimum-area rotated rectangle to the contour, and its four corners are the OBB, in whole pixels or, with `--float_corners` / `-fc`, to a hundredth of a pixel.
 
 ## Fallback
 
-When no model produced a mask overlapping the scaled box, or no contour is valid, the OBB is the **HBB as read**, before scaling, in whole pixels: axis-aligned, with confidence `0.0`, and with no contour behind it. Its polygon line, under `--save_polygon`, is the same rectangle.
+When no model produced a mask overlapping the scaled box, or no contour is valid, the OBB is the **HBB as read**, before scaling, at the same precision as a fitted box: axis-aligned, with confidence `0.0`, and with no contour behind it. Its polygon line, under `--save_polygon`, is the same rectangle.
 
 The run ends with the number and share of boxes that fell back:
 
@@ -89,4 +89,4 @@ Each OBB is scored in `[0, 1]` from how tightly the box wraps the contour and ho
 
 ## In Python
 
-Each step is a function in [`hbb2obb.converter`](../reference/api/converter.md): [`scale_bounding_boxes`](../reference/api/converter.md#hbb2obb.converter.scale_bounding_boxes), [`aggregate_masks_by_majority_vote`](../reference/api/converter.md#hbb2obb.converter.aggregate_masks_by_majority_vote), [`apply_morphological_opening`](../reference/api/converter.md#hbb2obb.converter.apply_morphological_opening) and [`merge_fragment_contours`](../reference/api/converter.md#hbb2obb.converter.merge_fragment_contours), all called by [`hbb2obb()`](../reference/api/converter.md#hbb2obb.converter.hbb2obb).
+Each step is a function in [`hbb2obb.converter`](../reference/api/converter.md): [`scale_bounding_boxes`](../reference/api/converter.md#hbb2obb.converter.scale_bounding_boxes), [`aggregate_masks_by_majority_vote`](../reference/api/converter.md#hbb2obb.converter.aggregate_masks_by_majority_vote), [`apply_morphological_opening`](../reference/api/converter.md#hbb2obb.converter.apply_morphological_opening) and [`merge_fragment_contours`](../reference/api/converter.md#hbb2obb.converter.merge_fragment_contours), all called by [`hbb2obb()`](../reference/api/converter.md#hbb2obb.converter.hbb2obb). [`masks_to_obbs()`](convert.md#masks-from-other-sources) runs steps 6 to 8 on masks from other sources.

@@ -295,7 +295,14 @@ def main_hbb2obb():
         "--precision",
         "-p",
         type=int,
-        help="Decimal places for normalized output (default: 10); absolute output is integral",
+        help="Decimal places for normalized output (default: 10)",
+    )
+    parser.add_argument(
+        "--float_corners",
+        "-fc",
+        action="store_true",
+        help="Keep the OBB corners to a hundredth of a pixel instead of whole pixels, in absolute and "
+        "normalized output alike (default: False)",
     )
     parser.add_argument(
         "--device",
@@ -371,8 +378,9 @@ def main_hbb2obb():
         if share is not None and not 0.0 <= share <= 1.0:
             parser.error(f"--{name} is a share of the boxes, so it must be between 0 and 1, got {share}")
 
-    # --precision only says how many decimals normalized coordinates get; absolute output is
-    # integral and has none. Accepting it silently would look like it did something.
+    # --precision only says how many decimals normalized coordinates get; absolute output has a
+    # fixed precision, whole pixels or, with --float_corners, hundredths of one. Accepting it
+    # silently would look like it did something.
     if args.precision is not None and not args.normalize:
         parser.error("--precision applies to normalized output; add --normalize or drop it")
     check_precision(parser, args.precision, args.normalize)
@@ -418,6 +426,7 @@ def main_hbb2obb():
             return_contours=args.save_polygon,
             return_stats=True,
             models_dir=args.models_dir,
+            float_corners=args.float_corners,
         )
 
         # Unpack the extras hbb2obb() appends for the flags that were requested
@@ -500,6 +509,7 @@ def main_hbb2obb():
             device=args.device,
             normalize=args.normalize,
             precision=precision if args.normalize else None,
+            float_corners=args.float_corners,
             save_confidence=args.save_confidence,
             confidence_dir=args.confidence_dir,
             save_polygon=args.save_polygon,

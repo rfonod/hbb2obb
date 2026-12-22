@@ -15,6 +15,7 @@ from hbb2obb.converter import (
     clear_model_cache,
     create_obb_annotations_multi_model,
     load_sam_model,
+    masks_to_obbs,
     pack_results,
     resolve_confidences,
     save_confidence_annotations,
@@ -1190,3 +1191,204 @@ class TestMergeFragmentContours(unittest.TestCase):
         small = self.contour(200, 0, 220, 20)  # 400 px, 4% of it
         self.assertEqual(len(converter.merge_fragment_contours([big, small], big, 0.1)), 1)
         self.assertEqual(len(converter.merge_fragment_contours([big, small], big, 0.03)), 2)
+
+
+def rotated_mask(center=(200, 150), size=(120, 18), angle=30.0, shape=(300, 400)):
+    """A boolean mask of one rotated rectangle."""
+    mask = np.zeros(shape, np.uint8)
+    cv2.fillPoly(mask, [np.round(cv2.boxPoints((center, size, angle))).astype(np.int32)], 1)
+    return mask.astype(bool)
+
+
+class TestMasksToObbs(unittest.TestCase):
+    """The mask cleaning of the conversion, for masks that no HBB prompted."""
+
+    def split_mask(self):
+        mask = np.zeros((300, 400), dtype=bool)
+        mask[100:140, 100:280] = True
+        mask[:, 180:200] = False
+        return mask
+
+    def test_a_mask_converts_as_it_does_behind_a_prompt(self):
+        """
+        One implementation serves both paths. The box is drawn wide of the mask, so the pipeline
+        clips nothing, and close enough that the same contours are valid.
+        """
+        masks = [rotated_mask(), rotated_mask(angle=-50.0), self.split_mask()]
+        for mask in masks:
+            ys, xs = np.nonzero(mask)
+            box = np.array([[3, xs.min() - 2, ys.min() - 2, xs.max() + 2, ys.max() + 2]], dtype=float)
+            for kernel in (0.0, 0.15, -0.2):
+                for ratio in (0.0, 0.1):
+                    for float_corners in (False, True):
+                        with self.subTest(kernel=kernel, ratio=ratio, float_corners=float_corners):
+                            obbs, _, contours, scores = create_obb_annotations_multi_model(
+                                box, [[mask]], kernel, ratio, float_corners=float_corners
+                            )
+                            result = masks_to_obbs([mask], [3], None, kernel, ratio, float_corners=float_corners)
+                            np.testing.assert_array_equal(result.obbs, obbs)
+                            np.testing.assert_array_equal(result.contours[0], contours[0])
+                            self.assertEqual(result.confidences, scores)
+                            self.assertFalse(result.fallbacks.any())
+
+    def test_labels_default_to_zero_and_are_carried_otherwise(self):
+        masks = np.stack([rotated_mask(), rotated_mask(angle=80.0)])
+        self.assertEqual(masks_to_obbs(masks).obbs[:, 0].tolist(), [0, 0])
+        self.assertEqual(masks_to_obbs(masks, labels=[4, 2]).obbs[:, 0].tolist(), [4, 2])
+
+    def test_a_mask_with_no_valid_contour_falls_back_to_its_own_upright_box(self):
+        """Specks spread over a wide area: none holds a tenth of the box around them all."""
+        mask = np.zeros((300, 400), dtype=bool)
+        for x, y in ((50, 60), (200, 60), (50, 160), (200, 160)):
+            mask[y : y + 6, x : x + 6] = True
+        result = masks_to_obbs([mask], labels=[1], opening_kernel_percentage=0.0)
+        self.assertEqual(result.obbs.tolist(), [[1, 50, 60, 205, 60, 205, 165, 50, 165]])
+        self.assertEqual(result.confidences, [0.0])
+        self.assertEqual(result.contours, [None])
+        self.assertEqual(result.fallbacks.tolist(), [True])
+
+    def test_the_fallback_box_is_of_the_mask_as_given(self):
+        """An opening that removes the whole mask still leaves the box it had."""
+        mask = np.zeros((300, 400), dtype=bool)
+        mask[100:102, 100:140] = True
+        result = masks_to_obbs([mask], opening_kernel_percentage=0.15)
+        self.assertEqual(result.obbs.tolist(), [[0, 100, 100, 139, 100, 139, 101, 100, 101]])
+        self.assertEqual(result.fallbacks.tolist(), [True])
+
+    def test_a_mask_without_a_box_gives_no_row_and_the_indices_say_which(self):
+        empty, line = np.zeros((300, 400), dtype=bool), np.zeros((300, 400), dtype=bool)
+        line[100, 50:90] = True
+        masks = [empty, rotated_mask(), line, rotated_mask(angle=80.0)]
+        result = masks_to_obbs(
+            masks, labels=[5, 6, 7, 8], confidences=[0.1, 0.2, 0.3, 0.4], confidence_source="detector"
+        )
+        self.assertEqual(result.indices.tolist(), [1, 3])
+        self.assertEqual(result.obbs[:, 0].tolist(), [6, 8])
+        self.assertEqual(result.confidences, [0.2, 0.4])
+
+    def test_no_masks_and_no_boxes_give_an_empty_result(self):
+        for masks in ([], np.zeros((0, 300, 400), dtype=bool), [np.zeros((300, 400), dtype=bool)]):
+            result = masks_to_obbs(masks)
+            self.assertEqual(result.obbs.shape, (0, 9))
+            self.assertEqual((result.confidences, result.contours), ([], []))
+            self.assertEqual((len(result.indices), len(result.fallbacks)), (0, 0))
+
+    def test_the_confidence_source_picks_the_score(self):
+        mask = [rotated_mask()]
+        conversion = masks_to_obbs(mask).confidences[0]
+        self.assertTrue(0.0 < conversion <= 1.0)
+        self.assertEqual(masks_to_obbs(mask, confidences=[0.5]).confidences, [conversion])
+        self.assertEqual(masks_to_obbs(mask, confidences=[0.5], confidence_source="detector").confidences, [0.5])
+        combined = masks_to_obbs(mask, confidences=[0.5], confidence_source="combined").confidences[0]
+        self.assertAlmostEqual(combined, 0.5 * conversion)
+
+    def test_zero_one_and_zero_255_masks_read_as_boolean_ones(self):
+        mask = rotated_mask()
+        expected = masks_to_obbs([mask]).obbs
+        for same in (mask.astype(np.uint8), mask.astype(np.uint8) * 255, mask.astype(np.float32)):
+            np.testing.assert_array_equal(masks_to_obbs([same]).obbs, expected)
+
+    def test_the_masks_are_not_written_through(self):
+        mask = self.split_mask()
+        before = mask.copy()
+        masks_to_obbs([mask], opening_kernel_percentage=-0.3)
+        np.testing.assert_array_equal(mask, before)
+
+    def test_what_is_not_one_binary_mask_per_object_is_refused(self):
+        mask = rotated_mask()
+        instance_ids = mask.astype(np.int32) + rotated_mask(center=(200, 220)).astype(np.int32) * 2
+        for bad in (instance_ids, mask * np.linspace(0.1, 0.9, 400), -mask.astype(np.int32)):
+            with self.assertRaisesRegex(ValueError, "mask 0 is not binary"):
+                masks_to_obbs([bad])
+        with self.assertRaisesRegex(ValueError, "one .height, width. array per object"):
+            masks_to_obbs(mask)
+
+    def test_mismatched_or_missing_arguments_are_refused(self):
+        mask = [rotated_mask()]
+        for kwargs in (
+            {"labels": [0, 1]},
+            {"confidences": []},
+            {"confidence_source": "combined"},
+            {"confidence_source": "nonsense"},
+        ):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                masks_to_obbs(mask, **kwargs)
+
+    def test_the_result_goes_straight_to_the_writers(self):
+        speck = np.zeros((300, 400), dtype=bool)
+        speck[10:12, 10:40] = True
+        result = masks_to_obbs([rotated_mask(), speck], labels=[1, 2], float_corners=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            root, img_path = Path(tmp), Path(tmp) / "images" / "f.jpg"
+            save_obb_annotations(result.obbs, root / "obb", img_path, result.confidences)
+            save_polygon_annotations(result.contours, result.obbs, root / "poly", img_path, result.confidences)
+            obb_lines = (root / "obb" / "f.txt").read_text().splitlines()
+            polygon_lines = (root / "poly" / "f.txt").read_text().splitlines()
+        self.assertEqual([line.split()[0] for line in obb_lines], ["1", "2"])
+        self.assertEqual(polygon_lines[1], obb_lines[1], "a fallback polygon is its OBB line")
+
+
+class TestFloatCorners(unittest.TestCase):
+    """`float_corners` keeps what the fit found; without it every corner is a whole pixel, as before."""
+
+    def setUp(self):
+        self.mask = rotated_mask(size=(40, 18), angle=27.0)
+        ys, xs = np.nonzero(self.mask)
+        self.box = np.array([[1, xs.min() - 3, ys.min() - 3, xs.max() + 3, ys.max() + 3]], dtype=float)
+
+    def convert(self, masks, **kwargs):
+        return create_obb_annotations_multi_model(self.box, [masks], opening_kernel_percentage=0.0, **kwargs)
+
+    def test_the_default_is_an_integer_array(self):
+        obbs = self.convert([self.mask])[0]
+        self.assertTrue(np.issubdtype(obbs.dtype, np.integer))
+
+    def test_the_corners_are_the_fitted_ones_at_the_canonical_precision(self):
+        obbs, _, contours, _ = self.convert([self.mask], float_corners=True)
+        fitted = cv2.boxPoints(cv2.minAreaRect(contours[0])).astype(float)
+        self.assertTrue((obbs[0][1:] != np.trunc(obbs[0][1:])).any(), "the fixture must have fractional corners")
+        canonical = formats.canonicalize([formats.FrameAnnotations("f", 400, 300, [formats.Box(1, fitted)])])
+        np.testing.assert_array_equal(obbs[0][1:].reshape(4, 2), canonical[0].boxes[0].quad)
+
+    def test_only_the_corners_change(self):
+        whole, _, whole_contours, whole_scores = self.convert([self.mask])
+        kept, _, kept_contours, kept_scores = self.convert([self.mask], float_corners=True)
+        self.assertEqual(kept[0][0], whole[0][0])
+        self.assertLessEqual(np.abs(kept[0][1:] - whole[0][1:]).max(), 1.0)
+        np.testing.assert_array_equal(kept_contours[0], whole_contours[0])
+        self.assertEqual(kept_scores, whole_scores)
+
+    def test_a_fallback_keeps_the_hbb_as_read(self):
+        original = np.array([[1, 100.4, 99.625, 299.5, 200.2]])
+        obbs = self.convert([], float_corners=True, fallback_boxes=original)[0]
+        self.assertEqual(obbs[0].tolist(), [1, 100.4, 99.62, 299.5, 99.62, 299.5, 200.2, 100.4, 200.2])
+
+    def test_a_corner_just_below_zero_is_not_written_as_minus_zero(self):
+        self.assertEqual(str(converter.hbb_corners([0, -0.001, 0, 5, 5], float_corners=True)[0]), "0.0")
+
+    def test_every_output_derives_from_the_same_canonical_corners(self):
+        """
+        Absolute labels, normalized labels and the integer formats made from either must agree.
+        The corners sit on the ties where rounding twice from different sources disagrees.
+        """
+        width, height = 3840, 2160
+        obbs = np.array([[0, *converter.hbb_corners([0, 11.495, 12.505, 30.4951, 40.5049], float_corners=True)]])
+        with tempfile.TemporaryDirectory() as tmp:
+            root, img_path = Path(tmp), Path(tmp) / "images" / "f.jpg"
+            save_obb_annotations(obbs, root / "absolute", img_path)
+            save_obb_annotations(obbs, root / "normalized", img_path, normalize=True, img_shape=(width, height))
+            frames = [
+                formats.canonicalize(
+                    [formats.FrameAnnotations("f", width, height, formats.read_yolo(root / d / "f.txt", width, height))]
+                )[0]
+                for d in ("absolute", "normalized")
+            ]
+        for frame in frames:
+            np.testing.assert_array_equal(frame.boxes[0].quad.reshape(-1), obbs[0][1:])
+        self.assertEqual(formats._round_quad(frames[0].boxes[0]), formats._round_quad(frames[1].boxes[0]))
+
+    def test_absolute_labels_carry_the_fraction_and_whole_numbers_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            img_path = Path(tmp) / "images" / "f.jpg"
+            save_obb_annotations(np.array([[2, 10.25, 11.5, 30.0, 11, 30, 40, -1.75, 100]]), Path(tmp), img_path)
+            self.assertEqual((Path(tmp) / "f.txt").read_text(), "2 10.25 11.5 30 11 30 40 -1.75 100\n")

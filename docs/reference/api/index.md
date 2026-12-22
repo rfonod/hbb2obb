@@ -4,7 +4,7 @@ Every command is a front-end over a module of the `hbb2obb` package, and the sam
 
 | Module | What it holds | Command |
 | :--- | :--- | :--- |
-| [`hbb2obb.converter`](converter.md) | The conversion: one image in, its OBBs out, and the writers for them. | `hbb2obb` |
+| [`hbb2obb.converter`](converter.md) | The conversion: one image, or a set of masks, in, its OBBs out, and the writers for them. | `hbb2obb` |
 | [`hbb2obb.detector`](detector.md) | Detection of horizontal boxes, and merging detections with hand-drawn ones. | `hbb2obb-detect` |
 | [`hbb2obb.evaluator`](evaluator.md) | Matching and scoring OBBs against ground truth. | `hbb2obb-eval` |
 | [`hbb2obb.analysis`](analysis.md) | The breakdown of an evaluation by what the ground-truth box looks like. | `hbb2obb-analyze` |

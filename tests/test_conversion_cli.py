@@ -306,3 +306,45 @@ def test_the_reproducing_command_writes_the_polygons_too(tmp_path, monkeypatch, 
     start = command.index("--save_polygon")
     assert command[start : start + 3] == ["--save_polygon", "--polygon_dir", str(polygons)]
     assert f"Polygons written         : {polygons}" in text
+
+
+# Off the pixel grid, so a fallback has a fraction to keep
+FRACTIONAL_BOXES = [(50.25, 50.5, 40.5, 30), (150, 50, 40, 30)]
+
+
+@pytest.mark.parametrize("extra", [[], ["--normalize"]])
+def test_float_corners_reach_the_labels_and_the_record_replays_them(tmp_path, monkeypatch, metal, extra):
+    model = FakeSAM(drop_after=0)
+    monkeypatch.setattr(converter, "load_sam_model", lambda *_args, **_kwargs: model)
+    images = make_frames(tmp_path, [FRACTIONAL_BOXES])
+    label_file = tmp_path / "labels_obb" / "frame00.txt"
+
+    assert run(monkeypatch, images, "--float_corners", "--save_provenance", *extra) == 0
+    written = label_file.read_text()
+    scale = 200 if extra else 1
+    corners = [float(v) * scale for v in written.splitlines()[0].split()[1:]]
+    assert corners == pytest.approx([30, 35.5, 70.5, 35.5, 70.5, 65.5, 30, 65.5])
+
+    text = (tmp_path / "PROVENANCE_obb.txt").read_text()
+    assert "OBB corners              : kept to 0.01 px" in text
+    lines = text.splitlines()
+    command = shlex.split(lines[lines.index("Command that reproduces these annotations") + 2])
+    assert "--float_corners" in command
+    label_file.unlink()
+    assert run(monkeypatch, *command[1:]) == 0
+    assert label_file.read_text() == written
+
+
+def test_without_float_corners_nothing_mentions_them(tmp_path, monkeypatch, metal):
+    model = FakeSAM(drop_after=0)
+    monkeypatch.setattr(converter, "load_sam_model", lambda *_args, **_kwargs: model)
+    images = make_frames(tmp_path, [FRACTIONAL_BOXES])
+    assert run(monkeypatch, images, "--save_provenance") == 0
+    assert (tmp_path / "labels_obb" / "frame00.txt").read_text().splitlines()[0] == "0 30 36 70 36 70 66 30 66"
+    text = (tmp_path / "PROVENANCE_obb.txt").read_text()
+    assert "--float_corners" not in text and "OBB corners" not in text
+
+
+def test_precision_still_needs_normalize_with_float_corners(tmp_path, monkeypatch, sam, metal):
+    images = make_frames(tmp_path, [FOUR_BOXES])
+    assert run(monkeypatch, images, "--float_corners", "--precision", "4") == 2

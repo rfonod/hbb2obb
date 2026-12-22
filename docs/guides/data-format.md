@@ -19,6 +19,7 @@ class_id x1 y1 x2 y2 x3 y3 x4 y4 [confidence]
 ```
 
 - The four corners of the rotated box, in integer pixels by default. `--normalize` writes them relative to `[0, 1]` at 10 decimals, enough that reading them back lands on the same pixel for any frame size; `--precision` sets fewer and warns when that is too coarse for the frame.
+- `--float_corners` keeps the corners to a hundredth of a pixel: up to two decimals in absolute output, and the same corners relative to the frame with `--normalize`. [`hbb2obb-convert`](formats.md) derives the integer formats from either.
 - The 10th column is the [confidence score](confidence.md), written with `--save_confidence`.
 - Line *i* describes the object on line *i* of the HBB file, with its class.
 
