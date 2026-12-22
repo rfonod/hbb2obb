@@ -19,7 +19,7 @@ class_id x1 y1 x2 y2 x3 y3 x4 y4 [confidence]
 ```
 
 - The four corners of the rotated box, in integer pixels by default. `--normalize` writes them relative to `[0, 1]` at 10 decimals, enough that reading them back lands on the same pixel for any frame size; `--precision` sets fewer and warns when that is too coarse for the frame.
-- `--float_corners` keeps the corners to a hundredth of a pixel: up to two decimals in absolute output, and the same corners relative to the frame with `--normalize`. [`hbb2obb-convert`](formats.md) derives the integer formats from either.
+- `--float_corners` keeps the corners to a hundredth of a pixel: up to two decimals in absolute output, and the same corners relative to the frame with `--normalize`. It also changes [where they are counted from](#pixel-coordinates). [`hbb2obb-convert`](formats.md) derives the integer formats from either.
 - The 10th column is the [confidence score](confidence.md), written with `--save_confidence`.
 - Line *i* describes the object on line *i* of the HBB file, with its class.
 
@@ -37,6 +37,20 @@ class_id x1 y1 x2 y2 ... xN yN [confidence]
 ```
 
 The polygon file is row-aligned with the OBB file. A [fallback](how-it-works.md#fallback) is written as a four-point rectangle identical to its OBB line, never skipped. `--polygon_epsilon` / `-pe` simplifies the contours, the value being a fraction of the contour perimeter: `0.01` typically drops about 90% of the vertices. The default `0` writes the raw contour.
+
+## Pixel coordinates
+
+HBBs count from the **image edge**: the first pixel spans `0` to `1`, its center is at `0.5`, and an image 1920 pixels wide ends at `1920`. With `--float_corners`, OBBs and polygons count the same way, so they line up with their HBBs. By default they are **pixel indices**, where the center of the first pixel is `0`:
+
+| Output | Default | `--float_corners` |
+| :--- | :--- | :--- |
+| fitted OBB | pixel index, fraction dropped | from the image edge |
+| polygon | pixel index | from the image edge |
+| [fallback](how-it-works.md#fallback) OBB and its polygon | HBB rounded to whole pixels | HBB, from the image edge |
+
+Measured from the image edge, a default OBB lies about 0.9 px too far up and left, and a default polygon 0.5 px. Use `--float_corners` where that matters, such as for objects a few pixels wide. `--normalize` divides either by the image size and does not change where they count from.
+
+In Python, `float_corners=True` does the same for `hbb2obb()`, `masks_to_obbs()` and `save_polygon_annotations()`. The contours the first two return are always pixel indices, as OpenCV reads and draws them.
 
 ## Confidence side-car
 

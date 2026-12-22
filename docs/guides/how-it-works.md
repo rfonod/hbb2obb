@@ -68,7 +68,9 @@ The outer contours of the mask are found, and one is **valid** when its area is 
 
 ## 8. Fit the rotated box
 
-`cv2.minAreaRect` fits the minimum-area rotated rectangle to the contour, and its four corners are the OBB, in whole pixels or, with `--float_corners` / `-fc`, to a hundredth of a pixel.
+`cv2.minAreaRect` fits the minimum-area rotated rectangle to the contour, and its four corners are the OBB, in whole pixels or, with `--float_corners` / `-fc`, to a hundredth of a pixel. The two count from [different origins](data-format.md#pixel-coordinates).
+
+The rectangle runs through the centers of the outermost mask pixels, not their outer edges. An upright box is therefore 1 px shorter and 1 px narrower than its mask; at most other angles the difference is below 0.2 px.
 
 ## Fallback
 
