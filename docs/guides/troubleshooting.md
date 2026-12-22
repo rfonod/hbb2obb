@@ -15,7 +15,7 @@
 :   Pass `-mp label_map.yaml` to `hbb2obb-convert`, or put a `classes.yaml` or `names.txt` beside the files. See [Label map](data-format.md#label-map).
 
 **`--precision applies to normalized output; add --normalize or drop it`**
-:   Absolute output is written in whole pixels, so `--precision` only applies with `--normalize`.
+:   `--precision` sets the decimals of normalized coordinates. Absolute output is in whole pixels, or hundredths of one with `--float_corners`.
 
 ## Models
 

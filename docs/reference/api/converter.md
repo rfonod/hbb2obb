@@ -18,6 +18,14 @@ save_obb_annotations(obbs, Path("data/labels_obb"), img_path)
 
 ::: hbb2obb.converter.ConversionStats
 
+## Converting masks
+
+[`masks_to_obbs`](#hbb2obb.converter.masks_to_obbs) runs the same mask cleaning and box fitting on masks from any source, with no model and no HBB. The [guide](../../guides/convert.md#masks-from-other-sources) has a worked example.
+
+::: hbb2obb.converter.masks_to_obbs
+
+::: hbb2obb.converter.MaskConversion
+
 ## Writing the results
 
 ::: hbb2obb.converter.save_obb_annotations

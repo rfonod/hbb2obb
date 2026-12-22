@@ -69,6 +69,13 @@ The best values depend on the data. [Tune hyperparameters](optimize.md) searches
 
 **Normalized coordinates.** OBBs are written in absolute pixels by default. `--normalize` / `-n` writes them relative to `[0, 1]`, which Ultralytics requires for training; `--precision` / `-p` sets the decimals (default 10).
 
+**Sub-pixel corners.** OBB corners are whole pixels by default. `--float_corners` / `-fc` keeps them to a hundredth of a pixel, in absolute and normalized output alike, which matters most for objects a few pixels wide:
+
+```text
+1 1622 1208 1572 1186 1645 1020 1695 1043                          # default
+1 1622.89 1208.88 1572.26 1186.59 1645.2 1020.92 1695.83 1043.21   # --float_corners
+```
+
 **Confidence.** `--save_confidence` appends each OBB's score as a 10th column. `--confidence_dir` / `-cd` writes the scores to a side-car directory instead, leaving the label files standard. `--confidence_source` / `-cs` chooses between the conversion score, a detector confidence read from the HBB input, or their product. See [Confidence scores](confidence.md).
 
 **Polygons.** `--save_polygon` also writes the segmentation contour behind each OBB, row-aligned with the OBB file, to `--polygon_dir`. `--polygon_epsilon` / `-pe` simplifies them. See [Polygons](data-format.md#polygons-optional-output).
@@ -139,5 +146,42 @@ print(f"{stats.fallbacks} of {stats.boxes} boxes fell back")
 ```
 
 [`save_confidence_annotations`](../reference/api/converter.md#hbb2obb.converter.save_confidence_annotations) and [`save_polygon_annotations`](../reference/api/converter.md#hbb2obb.converter.save_polygon_annotations) write the side-car and polygon files. Loaded models are cached for the life of the process; [`clear_model_cache()`](../reference/api/converter.md#hbb2obb.converter.clear_model_cache) releases them.
+
+### Masks from other sources
+
+[`masks_to_obbs()`](../reference/api/converter.md#hbb2obb.converter.masks_to_obbs) fits OBBs to binary masks you already have, such as a mask-labelled dataset or the output of a text-prompted segmenter. It applies steps [6 to 8](how-it-works.md#6-open-or-close) of the conversion, with the same defaults:
+
+```python
+from pathlib import Path
+
+import cv2
+
+from hbb2obb.converter import masks_to_obbs, save_obb_annotations
+
+mask_paths = sorted(Path("project/masks/0001").glob("*.png"))  # one mask per object
+masks = [cv2.imread(str(path), cv2.IMREAD_GRAYSCALE) for path in mask_paths]
+result = masks_to_obbs(masks, labels=[0] * len(masks), float_corners=True)
+
+keep = ~result.fallbacks
+save_obb_annotations(result.obbs[keep], Path("project/labels_obb"), Path("0001.jpg"))
+```
+
+Each mask holds one object: boolean, or zero and one positive value. Threshold a probability map first, and split an image of instance IDs into one mask per ID.
+
+The result has one row per mask, in order:
+
+| Field | Holds |
+| :--- | :--- |
+| `obbs` | `(N, 9)` array of `class, x1, y1, ..., x4, y4` in pixels |
+| `confidences` | one score per row: the [rectangularity](confidence.md) of the fit, or with `confidence_source` the score you passed in `confidences` (`"detector"`) or the product of both (`"combined"`) |
+| `contours` | the contour behind each row, `None` for a fallback |
+| `indices` | the position in the input of the mask behind each row |
+| `fallbacks` | `True` where the row is a fallback |
+
+With no HBB to go by, the upright bounding box of the mask takes its place:
+
+- A contour is valid when its area is at least 10% of that box's and it fills at least 20% of its own upright bounding rectangle.
+- When no contour is valid, the OBB is that box, with a conversion score of `0.0`.
+- A mask with no foreground, or only a single row or column of pixels, gives no row. `indices` shows which masks are missing.
 
 All flags: [`hbb2obb` reference](../reference/cli/hbb2obb.md).

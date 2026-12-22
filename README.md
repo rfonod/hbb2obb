@@ -30,6 +30,8 @@
 - **Model ensemble**: combine multiple models via majority voting for enhanced accuracy.
 - **Confidence scoring**: a per-OBB quality score flags fallbacks and low-confidence conversions for triage, optionally combined with the detector confidence from the input, written as an extra column or to a side-car directory that leaves the label files standard ([details](#confidence-scores)).
 - **Polygon output**: optionally save the segmentation contour behind each OBB, row-aligned with the OBB file, as a tighter object outline for downstream masking ([details](#data-format)).
+- **Masks from other sources**: `masks_to_obbs()` fits OBBs to binary masks you already have, with the same mask cleaning and no model run ([details](https://rfonod.github.io/hbb2obb/guides/convert/#masks-from-other-sources)).
+- **Sub-pixel corners**: `--float_corners` keeps the OBB corners to a hundredth of a pixel instead of whole pixels.
 - **Evaluation tools**: assess OBB accuracy against ground truth on mean and median IoU, orientation error, and the share of matched boxes above IoU 0.5, 0.75, 0.85 and 0.9, overall and per class.
 - **Accuracy breakdown**: cut one evaluation by ground-truth orientation, size, frame edge, `difficult` flag and class, beside an identity baseline and the converted-to-reference side ratios, as a report, a YAML and a figure.
 - **Hyperparameter optimization**: search SAM inference resolutions, HBB scale factors and opening kernels for the best settings on your data, one sweep at a time or a whole benchmark from a config file.
