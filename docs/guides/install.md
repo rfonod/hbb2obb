@@ -80,13 +80,20 @@ export HBB2OBB_MODELS_DIR=~/.cache/hbb2obb
 
 The SAM checkpoints range from about 40 MB (`mobile_sam`) to 1.2 GB (`sam_l`).
 
-### SAM 3
+### SAM 3 and 3.1 { #sam-3 }
 
-SAM 3 weights (`sam3.pt`) are **not** downloaded automatically. To use `--sam_models sam3`:
+These weights are **not** downloaded automatically:
 
-1. Request access on the [SAM 3 model page on Hugging Face](https://huggingface.co/facebook/sam3).
-2. Once approved, download [`sam3.pt`](https://huggingface.co/facebook/sam3/resolve/main/sam3.pt?download=true).
-3. Place it in the models directory above.
+| Model | `--sam_models` | Checkpoint | Ultralytics |
+| :--- | :--- | :--- | :--- |
+| [SAM 3](https://huggingface.co/facebook/sam3) | `sam3` | [`sam3.pt`](https://huggingface.co/facebook/sam3/resolve/main/sam3.pt?download=true) | any supported version |
+| [SAM 3.1](https://huggingface.co/facebook/sam3.1) | `sam3.1_multiplex` | [`sam3.1_multiplex.pt`](https://huggingface.co/facebook/sam3.1/resolve/main/sam3.1_multiplex.pt?download=true) | 8.4.148 or newer |
+
+1. Request access on the model's Hugging Face page. The weights are released under Meta's SAM License.
+2. Once approved, download the checkpoint.
+3. Place it, under that name, in the models directory above.
+
+Both models need the `timm` package, which Ultralytics installs on first use.
 
 See the [Ultralytics SAM 3 documentation](https://docs.ultralytics.com/models/sam-3/) for more.
 

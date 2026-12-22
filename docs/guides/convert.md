@@ -34,6 +34,7 @@ Overlays from `--save_img` go to `--obb_dir` unless `--viz_dir` says otherwise. 
 | SAM 2 | `sam2_t`, `sam2_s`, `sam2_b`, `sam2_l` |
 | SAM 2.1 | `sam2.1_t`, `sam2.1_s`, `sam2.1_b`, `sam2.1_l` |
 | SAM 3 | `sam3` (download by hand, see [Installation](install.md#sam-3)) |
+| SAM 3.1 | `sam3.1_multiplex` (download by hand, see [Installation](install.md#sam-3)) |
 | FastSAM | `FastSAM-s`, `FastSAM-x` |
 
 Several models are combined by a per-pixel majority vote:
