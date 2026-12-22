@@ -301,8 +301,8 @@ def main_hbb2obb():
         "--float_corners",
         "-fc",
         action="store_true",
-        help="Keep the OBB corners to a hundredth of a pixel instead of whole pixels, in absolute and "
-        "normalized output alike (default: False)",
+        help="Keep the OBB corners to a hundredth of a pixel, measured from the image edge as the HBBs are, "
+        "instead of whole pixels, in absolute and normalized output alike (default: False)",
     )
     parser.add_argument(
         "--device",
@@ -482,6 +482,7 @@ def main_hbb2obb():
                 normalize=args.normalize,
                 img_shape=img_shape,
                 precision=precision,
+                float_corners=args.float_corners,
             )
 
     if image_paths:

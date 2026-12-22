@@ -335,6 +335,29 @@ def test_float_corners_reach_the_labels_and_the_record_replays_them(tmp_path, mo
     assert label_file.read_text() == written
 
 
+@pytest.mark.parametrize("extra", [[], ["--normalize"], ["--polygon_epsilon", "0.01"]])
+def test_float_corners_move_the_polygons_with_the_boxes(tmp_path, monkeypatch, metal, extra):
+    """One file cannot hold fitted contours in pixel indices and fallbacks measured from the image edge."""
+    model = FakeSAM(drop_after=1)
+    monkeypatch.setattr(converter, "load_sam_model", lambda *_args, **_kwargs: model)
+    images = make_frames(tmp_path, [FRACTIONAL_BOXES])
+
+    def rows(directory):
+        lines = (tmp_path / directory / "frame00.txt").read_text().splitlines()
+        return [np.array(line.split()[1:], dtype=float) * (200 if "--normalize" in extra else 1) for line in lines]
+
+    assert run(monkeypatch, images, "--save_polygon", *extra) == 0
+    (indices, _), (whole_obb, _) = rows("labels_polygon"), rows("labels_obb")
+    assert run(monkeypatch, images, "--save_polygon", "--float_corners", *extra) == 0
+    (contour, fallback), (obb, fallback_obb) = rows("labels_polygon"), rows("labels_obb")
+
+    assert indices == pytest.approx(np.round(indices)), "the default writes pixel indices"
+    assert contour == pytest.approx(indices + 0.5)
+    assert sorted(contour) == pytest.approx(sorted(obb)), "an upright rectangle is its own OBB"
+    assert sorted(indices) == pytest.approx(sorted(whole_obb))
+    assert fallback == pytest.approx(fallback_obb)
+
+
 def test_without_float_corners_nothing_mentions_them(tmp_path, monkeypatch, metal):
     model = FakeSAM(drop_after=0)
     monkeypatch.setattr(converter, "load_sam_model", lambda *_args, **_kwargs: model)
